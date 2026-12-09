@@ -184,3 +184,5 @@ batch size = 2
 Iterators produce items one at a time; generators create them with `yield`. They keep
 memory low and fit Spark's partition-by-partition model. Use them for large inputs and
 streaming work, and remember that an iterator can only be consumed once.
+
+See also [mapPartitions basics](../../cookbook.html#l-007) — to see partition iterators processed one element at a time.

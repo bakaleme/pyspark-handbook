@@ -159,3 +159,5 @@ id | name | dept_id           dept_id | name
 ## Summary
 
 Joins keep every non-key column, so equal names can appear twice. Qualify with table aliases, rename with `alias`, and never `drop` a duplicated name unless you mean to remove both. Clean names early keep pipelines readable.
+
+See also [Handle duplicate columns after a join](../../cookbook.html#e-012) — to handle duplicate columns after a join.

@@ -186,3 +186,5 @@ compact files: 2
 Small files cost tasks, metadata and planning time. They come from many partitions,
 frequent appends and high-cardinality partitions. Compact them on a schedule, target
 128 MB to 1 GB per file, and never use a single partition for a large dataset.
+
+See also [Compact many small files](../../cookbook.html#i-012) — to compact many small files into fewer ones.

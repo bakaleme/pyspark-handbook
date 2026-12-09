@@ -214,3 +214,5 @@ subset keeps: 2
 ## Summary
 
 Null means unknown. Test it with `isNull`, replace it with `fillna` (a value with `subset`, or a per-column dict) or `coalesce`, and drop it only deliberately: prefer `dropna(subset=[...])` over the default `how="any"`, which silently deletes rows for nulls in unrelated columns. Remember the asymmetries: counts, averages and joins all treat nulls differently from ordinary values.
+
+See also [Drop rows with any null](../../cookbook.html#c-001) — to drop rows that contain nulls.

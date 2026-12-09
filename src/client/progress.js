@@ -9,7 +9,7 @@ function lessonKey(lesson, module) {
 
 function lessonIndex() {
   const course = window.COURSE;
-  if (!course) return new Map();
+  if (!course?.modules) return new Map();
   return new Map(
     course.modules.flatMap((module) =>
       module.lessons.map((lesson) => [lessonKey(lesson, module), lesson]),
@@ -91,6 +91,9 @@ function refresh(state) {
     const isDone = Boolean(state.completed[button.dataset.markComplete]);
     button.textContent = isDone ? button.dataset.labelDone : button.dataset.labelTodo;
     button.classList.toggle('is-done', isDone);
+    // This button toggles completion on every click, like [data-bookmark]
+    // below; expose that state instead of relying on the label alone.
+    button.setAttribute('aria-pressed', String(isDone));
   });
 
   document.querySelectorAll('[data-bookmark]').forEach((button) => {

@@ -168,3 +168,5 @@ Lakes hold cheap raw files with schema-on-read. Warehouses hold structured table
 schema-on-write and fast SQL. Most companies use both, often with bronze, silver and gold
 layers, and lakehouse formats bring warehouse features to lake storage. Spark reads and
 writes across all of them.
+
+See also [CSV, JSON, Parquet and ORC](../08-reading-and-writing-data/csv-json-parquet-orc.html) — for the file formats that land in a lake.

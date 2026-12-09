@@ -211,3 +211,5 @@ event_id,event_type,event_time
 Watermarks bound lateness and state using event time. They let windows close, enable
 append output for aggregations, and keep deduplication and joins finite. Choose the delay
 from measured lateness, and remember that complete mode keeps everything.
+
+See also [Structured Streaming](structured-streaming.html) — for the streaming queries watermarks bound.

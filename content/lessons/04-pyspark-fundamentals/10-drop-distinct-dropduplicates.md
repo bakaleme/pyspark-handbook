@@ -198,3 +198,5 @@ Row order is not guaranteed; only the set of rows is.
 ## Summary
 
 `drop` removes columns; `distinct` and `dropDuplicates` (alias `drop_duplicates(subset=[...])`) remove repeated rows. Both deduplication methods shuffle the data and keep an arbitrary survivor per key. When stacking feeds first, prefer `unionByName()` over positional `union()`, then deduplicate the combined result. Use a key-based dedupe for real business rules, and remember that order is never guaranteed.
+
+See also [Remove duplicates on chosen columns](../../cookbook.html#a-012) — to remove duplicates on chosen columns.

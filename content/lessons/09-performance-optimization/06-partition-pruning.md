@@ -167,3 +167,5 @@ order_id | amount | order_date
 Partition pruning skips folders a query does not need. Filter on the raw partition
 column, keep the layout aligned with query patterns, and check for `PartitionFilters` in
 the plan. Dynamic pruning extends the same idea to joins.
+
+See also [Partition pruning](../../cookbook.html#j-009) — to see pruning skip partitions that cannot match.

@@ -158,3 +158,5 @@ second line
 Open files with `with open(...)`, choose the right mode, and specify an encoding. Iterate
 large files line by line instead of reading everything. In Spark the same ideas become read
 and write options, with directories instead of single files.
+
+See also [Read a CSV file with header and inferred schema](../../cookbook.html#i-001) — to move from local files to reading a CSV with Spark.

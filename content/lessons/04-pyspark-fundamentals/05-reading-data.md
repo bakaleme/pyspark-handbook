@@ -216,3 +216,5 @@ root
 ## Summary
 
 Reading data is choosing a format, the right options and a schema — on the reader, before the load. Explicit schemas make reads faster and more predictable, and modern paths (local, `s3://...`, Unity Catalog Volumes) all feed the same reader. Once the DataFrame exists, the rest of the pipeline treats the file as a table.
+
+See also [Read a CSV file with header and inferred schema](../../cookbook.html#i-001) — to read a CSV file step by step.

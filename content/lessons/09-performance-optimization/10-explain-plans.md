@@ -194,3 +194,5 @@ The exact plan text differs by version and data source.
 An explain plan shows what Spark will actually do. Read it bottom-up, count exchanges,
 check join strategies and confirm pushdown. It is the fastest way to find a missing
 broadcast or an unnecessary shuffle.
+
+See also [The Spark UI](spark-ui.html) — for viewing the same execution in the Spark UI.

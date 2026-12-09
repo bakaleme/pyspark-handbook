@@ -175,3 +175,5 @@ False
 Executor memory is shared between execution, storage and user data. The unified manager
 lets storage and execution borrow from each other. Cache only what you reuse, unpersist
 when done, avoid collecting large results, and check spills and GC time in the Spark UI.
+
+See also [cache vs persist](../09-performance-optimization/cache-vs-persist.html) — for keeping reused data in memory on purpose.

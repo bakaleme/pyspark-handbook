@@ -172,3 +172,5 @@ overwrite twice: 3
 Idempotency makes retries safe. Use partition overwrite, merge or delete-then-insert,
 keep transforms deterministic, and commit progress only after a successful write. An
 append on every run is the most common way to break it.
+
+See also [Idempotent processing with dynamic overwrite](../../cookbook.html#k-011) — to make reprocessing safe with dynamic overwrite.

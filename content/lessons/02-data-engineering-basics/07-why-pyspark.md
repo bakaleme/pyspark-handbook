@@ -155,3 +155,5 @@ order_id,city,amount
 PySpark brings Spark's scale to Python. Your Python driver builds DataFrame operations that
 run in the JVM, so you get distributed execution without leaving the Python ecosystem.
 Stick to built-in functions, filter early, and use UDFs only when necessary.
+
+See also [Creating a SparkSession](../04-pyspark-fundamentals/creating-sparksession.html) — for creating your first session and checking it works.

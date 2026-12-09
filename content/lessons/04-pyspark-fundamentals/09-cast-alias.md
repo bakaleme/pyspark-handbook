@@ -189,3 +189,5 @@ root
 ## Summary
 
 `cast` changes a column's type and `alias` changes its name. Together they turn raw text into typed, well-named columns. Cast early, cast once, and remember that Spark 4 runs in ANSI mode by default: use `cast` for values that must convert, and `try_cast` per dirty column when bad values should become `NULL` instead of failing the job.
+
+See also [Convert types with cast](../../cookbook.html#b-005) — to convert column values to proper types.

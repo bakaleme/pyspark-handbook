@@ -164,3 +164,5 @@ odd
 A comprehension combines a loop, an optional filter and an expression into one line. Use it
 for small, clear transformations. In PySpark it shines for column lists and rename maps;
 keep the heavy row-level work inside Spark column functions.
+
+See also [Select columns](../../cookbook.html#a-005) — for putting a built list of columns to work in a selection.

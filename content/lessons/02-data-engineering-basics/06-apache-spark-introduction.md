@@ -148,3 +148,5 @@ a range of numbers from 0 to 999,999
 Apache Spark is a unified distributed engine for batch, streaming, SQL and ML. The driver
 plans, the cluster manager allocates, and executors run tasks. DataFrames plus Catalyst make
 it approachable, while the Spark UI keeps it debuggable.
+
+See also [SparkSession](../03-spark-architecture/sparksession.html) — for the session object every Spark job starts from.

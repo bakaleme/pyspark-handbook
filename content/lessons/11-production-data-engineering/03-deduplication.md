@@ -173,3 +173,5 @@ one row per key: 2
 Deduplication is not one operation. `distinct` removes exact copies, `dropDuplicates`
 keeps an arbitrary row per key, and a window keeps a deterministic one. Deduplicate early,
 choose the survivor explicitly, and bound streaming state with a watermark.
+
+See also [Deduplicate raw events](../../cookbook.html#k-003) — to deduplicate raw events before loading.

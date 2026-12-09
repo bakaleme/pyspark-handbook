@@ -182,3 +182,5 @@ small: 4 customer rows
 Skew concentrates work in a few partitions and makes a stage wait for the slowest task.
 Measure key sizes, then broadcast small sides, salt hot keys, filter nulls and enable AQE
 skew handling. More partitions alone do not fix a hot key.
+
+See also [Mitigate data skew by salting a key](../../cookbook.html#j-007) — to mitigate a skewed key by salting it.

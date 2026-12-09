@@ -165,3 +165,5 @@ O-3      | 20.26
 ## Summary
 
 Native math functions handle rounding, bounds and transformations without leaving the JVM. Choose the rounding rule deliberately, guard divisions, and prefer `decimal` when money must be exact.
+
+See also [Numeric operations and rounding](../../cookbook.html#b-017) — to round and compute with numeric columns.

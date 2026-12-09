@@ -159,3 +159,5 @@ rows: 2
 Spark builds a plan lazily and executes it only on an action. This lets Catalyst optimize
 the whole chain and avoids needless intermediate work. Remember the exceptions (schema
 inference, caching) and cache when multiple actions reuse the same result.
+
+See also [Transformations vs Actions](transformations-vs-actions.html) — for which calls build a plan and which calls run it.

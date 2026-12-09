@@ -214,3 +214,5 @@ count after append and ignore: 3
 Write modes decide how Spark treats an existing target. `error` is the default and is
 safe but stops reruns. `overwrite` replaces, `append` adds and `ignore` skips. Pick the
 mode that matches the meaning of the dataset, not just the one that avoids errors.
+
+See also [Write modes: append vs overwrite](../../cookbook.html#i-006) — to compare append against overwrite while writing.

@@ -273,3 +273,5 @@ df.withColumn("rn", F.row_number().over(w)) \
 Windows compute per group without collapsing rows. Remember the three parts: partition,
 order, frame. Choose the ranking function by tie behavior, add a tie-breaker for determinism,
 and always filter window results in an outer step.
+
+See also [Top 3 employees per department](../../cookbook.html#m-008) — to keep the top three employees per department.

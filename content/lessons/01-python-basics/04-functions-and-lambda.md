@@ -175,3 +175,5 @@ tax rate = 10%
 Functions turn repeated logic into a named, reusable unit. Lambdas are short functions you
 pass inline. Spark accepts both, but built-in column functions are faster than Python UDFs.
 Write a `def` when the logic deserves a name, and a lambda when it is a one-line helper.
+
+See also [Reusable transformation functions](../../cookbook.html#l-005) — to package repeated logic as reusable transformation functions.

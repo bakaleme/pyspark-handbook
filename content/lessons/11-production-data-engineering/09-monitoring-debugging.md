@@ -199,3 +199,5 @@ freshness lag (minutes): 5.0
 Monitor freshness, volume, quality, duration and failures; keep the metrics; alert on
 what matters. When something breaks, debug with evidence: input, sample, explain plan,
 Spark UI and the last good run.
+
+See also [Production Failure Recovery](production-failure-recovery.html) — for recovering when a production job fails.

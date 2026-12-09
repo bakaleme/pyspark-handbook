@@ -258,3 +258,5 @@ whether the result changes when the input order changes.
 Coding interviews reward a calm, repeatable routine: clarify, transform, verify, explain.
 Most problems are a window, an aggregate, a join or a combination. Write the smallest correct
 chain, make ties deterministic, and always sanity-check counts and nulls.
+
+See also [Second-highest salary](../../cookbook.html#m-001) — to practise a classic salary ranking problem.

@@ -170,3 +170,5 @@ O-3      | 99          | 20.0   5           | Chen | Lagos
 ## Summary
 
 Join optimization means moving less data. Broadcast small dimensions, filter early, align key types, watch for skew, and verify the chosen strategy in the plan. AQE helps, but it cannot fix a badly shaped join on its own.
+
+See also [Broadcast a small table into a join](../../cookbook.html#j-004) — to broadcast a small table into a faster join.

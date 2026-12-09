@@ -239,3 +239,5 @@ runtime metrics.
 Optimization is a loop: measure, find the stage, form a hypothesis, change one thing, measure
 again. Skew, shuffle and small files explain most slow jobs. The best answer in an interview
 names the evidence you would look at, not just the config you would set.
+
+See also [Mitigate data skew by salting a key](../../cookbook.html#j-007) — to work through a data skew scenario.

@@ -292,3 +292,5 @@ letting AQE's skew join handling split oversized partitions.
 Architecture is the map from code to work: action → job → stages → tasks → partitions.
 Shuffles define stages, partitions define parallelism, and skew shows up as one slow task.
 If you can explain a slow job with these words, you are ready for architecture interviews.
+
+See also [DAG Execution](../03-spark-architecture/dag-execution.html) — for how Spark plans and runs a job.

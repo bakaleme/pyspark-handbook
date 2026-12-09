@@ -164,3 +164,5 @@ config = {"currency": "USD"}
 Lists hold ordered, changeable items. Tuples hold ordered, fixed items. Dicts map keys to
 values. In PySpark you will pass lists of columns, dicts of renames and `Row` objects that
 act like both, so knowing these three collections well pays off everywhere.
+
+See also [Create a DataFrame from a list of Rows](../../cookbook.html#a-001) — to see lists of rows become a DataFrame.

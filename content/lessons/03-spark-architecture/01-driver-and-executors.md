@@ -159,3 +159,5 @@ local[2]
 The driver runs your program and schedules work. Executors run tasks and hold cached data.
 The cluster manager allocates resources. This split explains where errors appear, where
 results go and where memory limits bite.
+
+See also [SparkSession](sparksession.html) — for the session the driver creates and hands work through.

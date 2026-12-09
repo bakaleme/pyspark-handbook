@@ -219,3 +219,5 @@ too many bad rows: 1/2
 Handle errors by category: quarantine bad data, retry safe transient failures, and fail
 loudly on real bugs. Use permissive reads with a corrupt-record column, validate
 thresholds in Spark, and make writes idempotent before retrying.
+
+See also [Error handling: bad parses and failing reads](../../cookbook.html#l-006) — to handle bad parses and failing reads gracefully.

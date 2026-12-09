@@ -205,3 +205,5 @@ O-2      | 2024-02-01 | 2024-02-11
 ## Summary
 
 Parse text into date or timestamp types early (`try_to_date` / `try_to_timestamp` for dirty data under ANSI mode), then use arithmetic (`date_add(col, -7)` moves backwards just like `date_sub(col, 7)`), difference and formatting functions on the native values. Patterns are easy to get wrong, and time zones only matter for timestamps, so be explicit about both. Spark 4.3 adds `TIME(p)` / `LOCALTIME()` and preview nanosecond `TIMESTAMP_NTZ(p)` / `TIMESTAMP_LTZ(p)` for sources that need them.
+
+See also [to_date: parse strings into dates](../../cookbook.html#g-001) — to parse date strings into real dates.

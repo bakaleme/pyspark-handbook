@@ -167,3 +167,5 @@ id | name | department  | salary
 ## Summary
 
 `col` reads a column, `lit` creates a constant, and `expr` parses SQL. All three return lazy Column expressions that you feed into `select`, `filter` or `withColumn`. They are the building blocks of every DataFrame transformation.
+
+See also [Reference columns with col](../../cookbook.html#b-001) — to reference columns explicitly in expressions.

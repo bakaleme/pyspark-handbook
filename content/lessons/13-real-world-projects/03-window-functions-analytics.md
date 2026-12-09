@@ -284,3 +284,5 @@ Run with `pytest -q`. Then add a `running_total(sales)` function using `rowsBetw
 ## Summary
 
 Windows turn "per group, in order" into a single expression. The recipe: aggregate to the right grain, partition by the group, order deterministically, and guard the first row. Rank, top N and trend are the same three steps repeated.
+
+See also [Month-over-month growth](../../cookbook.html#f-014) — to measure month-over-month growth with windows.

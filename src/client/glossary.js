@@ -11,7 +11,7 @@ export function initGlossary() {
     const query = input.value.trim().toLowerCase();
     let visible = 0;
     for (const entry of entries) {
-      const matches = !query || entry.dataset.search.includes(query);
+      const matches = !query || (entry.dataset.search || '').includes(query);
       entry.hidden = !matches;
       if (matches) visible += 1;
     }

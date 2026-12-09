@@ -197,3 +197,5 @@ order_date | amount
 Late data is valid data that missed its window. Detect it with event time, recompute a
 bounded lookback from raw, and overwrite affected partitions idempotently. In streams,
 size the watermark from measured lateness and keep a reprocessing path.
+
+See also [Handle late-arriving data](../../cookbook.html#k-007) — to handle rows that arrive after their window.

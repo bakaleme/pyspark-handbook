@@ -158,3 +158,5 @@ explode_outer:
 ## Summary
 
 `explode` flattens arrays and maps into rows. Use `explode_outer` to keep empty inputs and `posexplode` to keep positions. It multiplies row counts, so filter first and explode only what you need.
+
+See also [explode: one row per array element](../../cookbook.html#h-001) — to turn each array element into its own row.

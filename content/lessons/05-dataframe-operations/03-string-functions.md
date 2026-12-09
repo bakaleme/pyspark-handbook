@@ -178,3 +178,5 @@ name     | department
 ## Summary
 
 Spark's string functions clean, combine, split and search text in parallel — including `initcap` title-casing and Spark 4.3 `jaro_winkler_similarity` for fuzzy matching. They are native expressions, so prefer them over Python UDFs. Watch out for nulls in `concat`, 1-based positions (and 0-based `[idx]` on split arrays), and case sensitivity.
+
+See also [Join strings with concat](../../cookbook.html#b-009) — to join string columns into one value.

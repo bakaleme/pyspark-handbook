@@ -179,3 +179,5 @@ cached: False
 `cache` and `persist` keep a reused DataFrame's result so later actions skip
 recomputation. Cache only reused, expensive DataFrames, choose a storage level that fits
 your memory, and always unpersist when done.
+
+See also [Persist with a storage level and unpersist](../../cookbook.html#j-003) — to persist with a storage level and release it later.

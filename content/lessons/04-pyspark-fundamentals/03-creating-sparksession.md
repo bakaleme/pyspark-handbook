@@ -173,3 +173,5 @@ Version: 4.3.0
 ## Summary
 
 The SparkSession is the object everything else hangs from. Build it once with a name, a master URL and the settings you need, then reuse it. Most runtime tuning is a matter of reading or changing its configuration.
+
+See also [SparkSession](../03-spark-architecture/sparksession.html) — for what a session coordinates behind the scenes.

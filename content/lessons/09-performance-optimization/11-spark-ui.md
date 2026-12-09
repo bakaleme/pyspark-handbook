@@ -187,3 +187,5 @@ orders  count()  MEMORY_AND_DISK  fraction cached 100%
 The Spark UI turns a slow job into evidence. Use Jobs to find the stage, Stages and
 Tasks to find skew and spill, Storage to check caching, and SQL to see per-operator
 metrics. Enable event logs so the data survives the application.
+
+See also [Explain Plans](explain-plans.html) — for reading a text plan before opening the UI.

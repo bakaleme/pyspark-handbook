@@ -183,3 +183,5 @@ id | name | salary
 ## Summary
 
 `when`/`otherwise` is Spark's `CASE WHEN`. Branches are checked in order, the first match wins, and a missing `otherwise` produces null. It is native, fast and the right tool for categorizing rows.
+
+See also [Conditional logic with when and otherwise](../../cookbook.html#b-006) — to encode conditional logic inside a column.

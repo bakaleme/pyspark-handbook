@@ -179,3 +179,5 @@ Use `try`/`except` to handle failures you can act on, `else` for the success pat
 `finally` for cleanup. Catch specific exceptions, log what you skipped, and prefer Spark's
 built-in bad-record options for messy data. A pipeline that fails loudly and cleanly is
 better than one that silently drops rows.
+
+See also [Error handling: bad parses and failing reads](../../cookbook.html#l-006) — for handling bad parses and failing reads in real jobs.

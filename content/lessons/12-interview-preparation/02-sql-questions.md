@@ -355,3 +355,5 @@ The parsed, analyzed and optimized plans plus the physical plan. Look for `Excha
 SQL interviews are mostly about semantics: evaluation order, join filters, nulls and
 duplicates. Write the query in steps (filter, group, rank, join), then check each step. Spark
 SQL runs the same logic at scale, so a correct query and a good `EXPLAIN` plan are one skill.
+
+See also [Spark SQL and Temporary Views](../08-reading-and-writing-data/spark-sql-and-temp-views.html) — for querying DataFrames with SQL and temp views.

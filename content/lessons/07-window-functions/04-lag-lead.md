@@ -163,3 +163,5 @@ month   | revenue
 ## Summary
 
 `lag` and `lead` bring a neighbouring row's value onto the current row. With an ordered, partitioned window they replace self joins for growth, deltas and gaps. The boundaries return a default, and nulls are counted as rows.
+
+See also [lag: look at the previous row](../../cookbook.html#f-004) — to look at the previous row in a window.

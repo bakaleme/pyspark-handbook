@@ -149,3 +149,5 @@ order_id,amount
 Narrow transformations keep each partition independent and pipeline together. Wide
 transformations move data across partitions, cost a shuffle and start a new stage. Shrink
 data with narrow operations first, and prefer broadcast joins when one side is small.
+
+See also [Shuffle](shuffle.html) — for the wide exchange that moves data between stages.

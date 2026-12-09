@@ -352,3 +352,5 @@ Run with `pytest -q`. Then add a test for a new customer and one for a null attr
 SCD Type 2 turns a mutable dimension into an append-only history. The algorithm is always:
 detect changes against the current rows, close them, insert new versions, and keep everything
 else. Idempotency depends on deterministic timestamps and keys, plus careful deduplication.
+
+See also [SCD Type 2: keep row history](../../cookbook.html#k-006) — to keep full row history in a type two dimension.

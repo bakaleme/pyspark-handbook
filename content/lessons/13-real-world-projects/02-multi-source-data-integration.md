@@ -332,3 +332,5 @@ Run with `pytest -q`. Add a test for a duplicated order row and confirm it does 
 ## Summary
 
 Multi-source integration is: read each format, reduce each source to the target grain, join on a clean key, and fill the gaps that left joins create. The customer 360 table is one of the most common deliverables in a data team, and this pipeline is its smallest complete version.
+
+See also [Chain three joins](../../cookbook.html#e-013) — to chain several joins across sources.

@@ -201,3 +201,5 @@ customers: 100 rows (customer_id, name)
 Most slow jobs come from a short list: pulling data to the driver, shuffling too much,
 joining without broadcast, caching the wrong things, using Python UDFs and writing tiny
 files. Measure with the UI, fix one cause at a time, and re-check.
+
+See also [Avoid collect on large DataFrames](../../cookbook.html#j-011) — to avoid collecting a large DataFrame to the driver.

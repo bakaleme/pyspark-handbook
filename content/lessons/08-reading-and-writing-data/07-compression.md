@@ -179,3 +179,5 @@ gzip CSV is smallest, snappy Parquet is in the middle, uncompressed Parquet is l
 Compression saves storage and I/O, but the codec matters. Use splittable, block-based
 compression for big data, prefer Parquet or ORC with snappy or zstd, and avoid gzipping
 huge text files that must be read in parallel.
+
+See also [Control compression when writing](../../cookbook.html#i-008) — to control compression when writing files.

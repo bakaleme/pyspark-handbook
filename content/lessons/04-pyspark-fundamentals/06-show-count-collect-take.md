@@ -167,3 +167,5 @@ collect: Row(id=1, name='Ada', department='Engineering', salary=120000)
 ## Summary
 
 Actions execute the plan: `show` prints, `count` counts, `take` grabs a few rows, `collect` brings everything back. Use the smallest action that answers your question, and cache when you need several actions on the same data.
+
+See also [Actions: count, collect and take](../../cookbook.html#a-016) — to practice the main actions together.

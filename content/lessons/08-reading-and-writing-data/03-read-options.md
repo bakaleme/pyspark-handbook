@@ -202,3 +202,5 @@ id;amount;created;note
 Read options describe the file's real format. Set the separator, quote, null marker and
 date formats to match the source, and choose a parse mode that fits: fail in tests,
 collect bad records in production.
+
+See also [Read options: separator, null marker and date format](../../cookbook.html#i-011) — to set separators and null markers when reading.

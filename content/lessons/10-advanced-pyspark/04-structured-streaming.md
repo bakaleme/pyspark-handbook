@@ -261,3 +261,5 @@ id,event_type,event_time
 Structured Streaming runs DataFrame logic on unbounded data. A source feeds a query,
 the checkpoint tracks progress and state, and the sink stores results. Choose the output
 mode and trigger for your latency and correctness needs, and always checkpoint.
+
+See also [Checkpointing](checkpointing.html) — for storing streaming progress safely.

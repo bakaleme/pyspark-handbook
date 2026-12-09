@@ -200,3 +200,5 @@ target count: 3
 Incremental loads process only what changed. Use a timestamp watermark or a key
 anti-join, overlap for late data, deduplicate, and save progress only after a successful,
 idempotent write.
+
+See also [Incremental load with a high-water mark](../../cookbook.html#k-002) — to load only new rows past a high-water mark.

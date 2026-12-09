@@ -188,3 +188,5 @@ orders/
 Partitioned writes turn column values into folders. They make filtered reads cheap and
 single-partition rewrites safe. Choose low-to-medium cardinality columns that queries
 filter on, and keep the files inside each partition reasonably large.
+
+See also [Write a partitioned table with partitionBy](../../cookbook.html#i-007) — to write a partitioned table by a column.

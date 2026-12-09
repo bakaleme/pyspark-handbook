@@ -177,3 +177,5 @@ Group order in the output is not guaranteed; the order inside each group is.
 ## Summary
 
 Top N per group is rank-then-filter. Use `row_number` for exactly N rows and `dense_rank` when ties should all survive. Always partition by the group, order with a tie-breaker, and filter after adding the rank column.
+
+See also [Top N per group](../../cookbook.html#f-008) — to keep only the top rows per group.

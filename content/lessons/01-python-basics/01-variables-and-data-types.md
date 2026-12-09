@@ -186,3 +186,5 @@ total: 59.97000000000001 (float)
 Variables give values a name; types decide what those values can do. In PySpark, Python
 types and Spark column types sit side by side, so understanding both makes your code
 predictable and your bugs easier to find.
+
+See also [DataFrames and Schemas](../04-pyspark-fundamentals/dataframes-and-schemas.html) — for how Python variables hold DataFrames and their schemas once Spark enters the picture.

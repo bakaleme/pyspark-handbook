@@ -187,3 +187,5 @@ id | name | department  | salary
 ## Summary
 
 `withColumn` adds or replaces a column; `withColumnRenamed` renames one. Both are lazy and return new DataFrames. For several columns, prefer the PySpark 4.3 dict forms — `withColumns({...})` and `withColumnsRenamed({...})` — over long chains, and reuse a column's own name in `withColumns` to modify it in place (for example with `F.regexp_replace`).
+
+See also [Add columns with withColumn](../../cookbook.html#a-009) — to add derived columns to a DataFrame.

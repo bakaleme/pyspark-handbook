@@ -185,3 +185,5 @@ id | name | department  | salary
 ## Summary
 
 `count`, `sum`, `avg`, `min` and `max` collapse many values into one. Nulls are skipped, `count(*)` counts rows while `count(col)` counts values, and `avg` always returns a double. Compute all your metrics in one aggregation.
+
+See also [Sum, average, min and max](../../cookbook.html#d-002) — to combine sum and average with min and max per group.

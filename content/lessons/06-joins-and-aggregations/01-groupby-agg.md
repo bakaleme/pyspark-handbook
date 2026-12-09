@@ -177,3 +177,5 @@ Group order is not guaranteed; `new` may appear after `paid`.
 ## Summary
 
 `groupBy` splits rows by key and `agg` collapses each group into metrics. It costs a shuffle, so filter first and compute all metrics in one call. The result is unordered and has one row per key, including a null key group if nulls exist.
+
+See also [Count rows per group](../../cookbook.html#d-001) — to count rows per group as a first aggregation.

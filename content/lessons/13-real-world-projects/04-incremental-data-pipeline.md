@@ -339,3 +339,5 @@ Run with `pytest -q`. Then add a test with a late event and decide how the pipel
 ## Summary
 
 Incremental processing = a watermark + deduplication + a safe write order. It reads only the delta, keeps the table correct on retries, and fails predictably. The watermark is powerful but blind to late events, so document the assumption or extend the design.
+
+See also [Incremental load with a high-water mark](../../cookbook.html#k-002) — to load incrementally with a high-water mark.

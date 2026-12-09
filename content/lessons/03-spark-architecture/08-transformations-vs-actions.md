@@ -149,3 +149,5 @@ range(10) = 0..9
 Transformations build a lazy plan; actions execute it and return results or write data.
 Keep them straight to avoid silent no-ops, repeated work and driver memory problems. Cache
 when several actions reuse the same plan, and prefer small actions while exploring.
+
+See also [Narrow vs Wide Transformations](narrow-vs-wide-transformations.html) — for the cost difference between transformation kinds.

@@ -250,3 +250,5 @@ tag_rows: (1, ["Python", "Spark"]), (1, ["Spark", "SQL"])
 ## Summary
 
 Arrays hold lists, structs hold records, and both live inside ordinary columns. Use `size`, `array_contains`, `element_at` and dotted field access to work with them without changing the row count. Split delimited text into an array when you need `[idx]` indexing, and use `collect_list` / `collect_set` / Spark 4.3 `collect_union` to gather arrays per group.
+
+See also [struct: group columns into a record](../../cookbook.html#h-006) — to group columns into a single struct value.

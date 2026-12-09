@@ -151,3 +151,5 @@ Batch: 0
 Batch processes bounded data on a schedule; streaming processes unbounded data as it
 arrives. Streaming buys latency at the cost of complexity around state, checkpoints and late
 events. Structured Streaming lets you express both with the same DataFrame API.
+
+See also [Structured Streaming](../10-advanced-pyspark/structured-streaming.html) — for streaming processing on Spark.

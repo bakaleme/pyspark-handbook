@@ -173,3 +173,5 @@ The order of Bola and Chen, and therefore their row numbers, is not guaranteed.
 ## Summary
 
 `rank` and `dense_rank` both share places on ties; `rank` leaves gaps, `dense_rank` does not. Use `row_number` when you need exactly N rows, `rank` when positions matter, and `dense_rank` when you count distinct levels.
+
+See also [dense_rank vs rank](../../cookbook.html#f-003) — to compare dense ranking with gapped ranking.

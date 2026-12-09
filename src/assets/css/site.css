@@ -532,7 +532,7 @@ html.left-collapsed.right-collapsed body.with-rail .app-shell {
      blocks, .code-explain panels, tables and videos stretch to the
      article width instead of staying at the old 75ch measure. */
   html.left-collapsed.right-collapsed .lesson {
-    max-width: 1240px;
+    max-width: none;
   }
 
   html.left-collapsed.right-collapsed .lesson-body {
@@ -2740,6 +2740,31 @@ html[data-theme="dark"] .shiki span {
   html.left-collapsed.right-collapsed .app-shell,
   html.left-collapsed.right-collapsed body.with-rail .app-shell {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 901-1120px: the rail is overlay-only above (display: none in the grid,
+   html.right-overlay-open as a slide-over), so it occupies no column and
+   the right toggle never sets right-collapsed here — the both-closed
+   widening above is unreachable. Closing the left sidebar alone must
+   therefore give the full both-closed treatment; the right overlay
+   open/closed state does not affect article width. Scoped with
+   min-width: 901px so the <=900px drawer layout and the <=640px 16px
+   .content padding are untouched (a persisted left-collapsed class can
+   be present at those widths). Placed after the min-width: 901px
+   widening block so these equal-specificity rules win in this range. */
+@media (min-width: 901px) and (max-width: 1120px) {
+  html.left-collapsed .lesson {
+    max-width: none;
+  }
+
+  html.left-collapsed .lesson-body {
+    max-width: none;
+  }
+
+  html.left-collapsed .content {
+    padding-left: 32px;
+    padding-right: 32px;
   }
 }
 

@@ -235,3 +235,5 @@ order_id,amount,status
 A good ETL pipeline is small functions with one responsibility each: extract, transform,
 load, wrapped by config, validation, logging and an orchestrator. Keep logic pure,
 writes idempotent and stages observable.
+
+See also [End-to-end mini pipeline](../../cookbook.html#k-014) — to run a small pipeline from extract to load.

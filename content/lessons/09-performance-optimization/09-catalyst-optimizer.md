@@ -207,3 +207,5 @@ needed columns are read.
 Catalyst analyzes and rewrites your query before execution. It pushes filters, prunes
 columns, reorders joins and picks a physical strategy. Write declarative queries with
 built-in functions, then read the optimized plan to see what it did.
+
+See also [Read a query plan with explain](../../cookbook.html#j-005) — to read the plan Catalyst produces for a query.

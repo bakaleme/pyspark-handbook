@@ -148,3 +148,5 @@ numbers = 1..10, split into 4 partitions
 Distributed computing splits data, processes pieces in parallel and combines results. It
 buys scale and fault tolerance at the cost of coordination. Partitions, skew and data
 movement are the concepts that decide whether the cluster is fast or wasteful.
+
+See also [Driver and Executors](../03-spark-architecture/driver-and-executors.html) — for the driver and executor roles in a distributed job.

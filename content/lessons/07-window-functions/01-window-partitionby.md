@@ -192,3 +192,5 @@ id | name | department  | salary
 ## Summary
 
 Windows compute across related rows without losing any. `partitionBy` defines the groups, `orderBy` the order, and a frame the visible rows. They cost a shuffle and often a sort, but they unlock per-row comparisons that `groupBy` cannot express.
+
+See also [Window aggregate: total per partition](../../cookbook.html#f-011) — to compute a total inside each partition.

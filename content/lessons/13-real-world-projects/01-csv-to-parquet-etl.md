@@ -286,3 +286,5 @@ Run with `pytest -q` from the project directory. Extend it with a case for a mal
 ## Summary
 
 This project covers the daily shape of ingestion work: explicit schema, cleaning, deduplication, partitioned write, and verification. The idempotent overwrite is the detail that makes it safe to rerun. In the next project you will combine several sources instead of one.
+
+See also [Write and read Parquet](../../cookbook.html#i-004) — to write and read Parquet files.

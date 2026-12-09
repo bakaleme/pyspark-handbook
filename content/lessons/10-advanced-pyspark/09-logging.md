@@ -181,3 +181,5 @@ out_path: /tmp/orders
 Log the story of a run: run id, inputs, row counts, durations and failures. Use Python
 logging on the driver, log4j2 for Spark, structured messages for search, and keep noisy
 data and secrets out of the logs.
+
+See also [Error Handling](error-handling.html) — for catching failures before logging them.

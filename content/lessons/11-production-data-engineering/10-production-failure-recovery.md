@@ -188,3 +188,5 @@ order_date | total
 Recover from failures by classifying them, retrying only safe work, resuming from
 checkpoints and backfilling known ranges. Idempotent writes are the foundation; dead
 letters and verification close the loop.
+
+See also [Backfill a single date partition](../../cookbook.html#k-013) — to backfill a single date partition after a failure.

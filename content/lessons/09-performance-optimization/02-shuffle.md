@@ -181,3 +181,5 @@ order_id | country | amount
 A shuffle moves rows between partitions for joins, aggregations and sorting. It is the
 main cost in most Spark jobs. Filter early, broadcast small tables, aggregate partially,
 and size shuffle partitions for the data.
+
+See also [Tune shuffle partitions](../../cookbook.html#j-012) — to tune the number of shuffle partitions.

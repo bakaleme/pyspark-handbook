@@ -178,3 +178,5 @@ The exact starting partition count depends on the machine's cores.
 `coalesce` merges partitions cheaply but unevenly. `repartition` shuffles for even sizes
 or a key-based layout. Choose based on whether you need balance or just fewer
 partitions, and always shrink the data before reshaping it.
+
+See also [repartition vs coalesce](../../cookbook.html#j-001) — to compare repartition against coalesce side by side.

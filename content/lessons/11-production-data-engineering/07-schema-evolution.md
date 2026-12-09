@@ -189,3 +189,5 @@ with merge: ['id', 'name', 'city']
 Schema evolution handles new, missing, renamed and retyped columns. Use `mergeSchema`
 for file unions, `unionByName` for DataFrames, and an explicit canonical schema for
 contracts. Treat incompatible changes as migrations.
+
+See also [Validate the incoming schema](../../cookbook.html#k-008) — to validate an incoming schema before trusting it.

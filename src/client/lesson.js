@@ -9,6 +9,10 @@ export function initQuizzes() {
     const quizId = quiz.dataset.quizId;
     let answered = false;
 
+    // Announce the verdict/explanation to screen readers when it appears.
+    // (Options are already real <button>s — see lib/components.js quizBlock.)
+    quiz.querySelector('.quiz-feedback')?.setAttribute('aria-live', 'polite');
+
     function resetQuiz() {
       answered = false;
       options.forEach((option) => {
@@ -29,6 +33,10 @@ export function initQuizzes() {
 
     function applyChoice(choice) {
       answered = true;
+      // Disabling the focused option would drop focus to <body>; remember
+      // it so focus can move to the retry button below. Restored (saved)
+      // choices have no focused option, so they never steal focus.
+      const hadFocus = options.includes(document.activeElement);
 
       options.forEach((candidate, index) => {
         candidate.disabled = true;
@@ -46,8 +54,14 @@ export function initQuizzes() {
         retry.type = 'button';
         retry.className = 'text-btn quiz-retry';
         retry.textContent = 'Try again';
-        retry.addEventListener('click', resetQuiz);
+        retry.addEventListener('click', () => {
+          resetQuiz();
+          // resetQuiz() removes this button (focus would be lost), so
+          // return focus to the now re-enabled first option.
+          options[0]?.focus();
+        });
         feedback.append(verdict, document.createTextNode(explanation), retry);
+        if (hadFocus) retry.focus();
       }
     }
 
@@ -57,13 +71,15 @@ export function initQuizzes() {
         const choice = Number(option.dataset.index);
         applyChoice(choice);
 
-        updateProgress((state) => {
-          state.quizzes[quizId] = {
-            choice,
-            correct: choice === answer,
-            at: new Date().toISOString(),
-          };
-        });
+        if (quizId) {
+          updateProgress((state) => {
+            state.quizzes[quizId] = {
+              choice,
+              correct: choice === answer,
+              at: new Date().toISOString(),
+            };
+          });
+        }
       });
     });
 

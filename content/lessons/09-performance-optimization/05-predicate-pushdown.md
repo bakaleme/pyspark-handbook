@@ -172,3 +172,5 @@ id | amount | status
 
 Predicate pushdown lets the data source apply filters and skip data. Keep filters on raw
 columns, use Parquet or ORC, and confirm with `PushedFilters` in the explain plan.
+
+See also [Check predicate pushdown](../../cookbook.html#j-008) — to verify pushdown in a query plan.

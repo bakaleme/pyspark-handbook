@@ -184,3 +184,5 @@ before: 3 after: 2
 ## Summary
 
 Window-based deduplication keeps a row chosen by a rule instead of an arbitrary one. Define the key, order by your preference with a tie-breaker, keep row 1, and verify uniqueness. Use the cheaper `dropDuplicates` only when any copy is acceptable.
+
+See also [Deduplicate with a window](../../cookbook.html#f-010) — to deduplicate rows with a window function.

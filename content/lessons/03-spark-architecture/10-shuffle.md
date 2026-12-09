@@ -164,3 +164,5 @@ order_id,status
 A shuffle moves rows between partitions for wide operations. It costs serialization, disk
 and network, and it creates a stage boundary. Reduce what you shuffle, size the partitions
 for your data, handle skew, and let AQE help. Most Spark tuning is shuffle tuning.
+
+See also [Shuffle](../09-performance-optimization/shuffle.html) — for tuning shuffle in production jobs.

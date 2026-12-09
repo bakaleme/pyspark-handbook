@@ -180,3 +180,5 @@ scores = [72, 95, 58, 81]
 `if`/`elif`/`else` choose one branch, and `for`/`while` repeat work. In PySpark, conditions on
 columns use `when`/`otherwise`, while Python loops stay on the driver. Keep branch order
 specific and never loop over millions of rows when a column function will do.
+
+See also [when and otherwise](../05-dataframe-operations/when-otherwise.html) — for the column-level equivalent of branching logic in Spark.

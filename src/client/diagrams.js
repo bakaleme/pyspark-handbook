@@ -322,13 +322,22 @@ function initDiagram(figure) {
     playing = false;
     clearInterval(timer);
     timer = null;
-    if (playButton) playButton.textContent = '▶';
+    if (playButton) {
+      playButton.textContent = '▶';
+      playButton.setAttribute('aria-label', 'Play animation');
+    }
   };
 
   const start = () => {
-    if (reduced) return;
+    if (reduced) {
+      stop();
+      return;
+    }
     playing = true;
-    if (playButton) playButton.textContent = '❚❚';
+    if (playButton) {
+      playButton.textContent = '❚❚';
+      playButton.setAttribute('aria-label', 'Pause animation');
+    }
     clearInterval(timer);
     timer = setInterval(() => {
       index = (index + 1) % spec.steps.length;
@@ -349,7 +358,10 @@ function initDiagram(figure) {
   });
 
   render();
+  // Sync the label with the actual initial state: under reduced motion
+  // nothing plays, so the markup's ❚❚ would otherwise claim "pause".
   if (playing) start();
+  else stop();
 }
 
 export function initDiagrams() {

@@ -187,3 +187,5 @@ YARN, Kubernetes and local mode — and on Databricks Serverless compute, Databr
 manager, so you create no cluster at all. Client mode runs the driver outside the cluster;
 cluster mode runs it inside. Choose the manager that matches your platform, and size
 executors to the nodes you have.
+
+See also [Driver and Executors](driver-and-executors.html) — for what the driver asks the cluster manager to provide.

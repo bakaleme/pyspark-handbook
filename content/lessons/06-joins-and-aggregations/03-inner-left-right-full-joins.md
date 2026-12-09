@@ -187,3 +187,5 @@ full: 4
 ## Summary
 
 Joins recombine related datasets. Inner keeps matches, left and right keep one side entirely, full keeps everything. Choose the type by what should happen to unmatched rows, watch for row multiplication and null keys, and prepare the data before joining.
+
+See also [Inner join: match orders with customers](../../cookbook.html#e-001) — to match orders with customers in an inner join.

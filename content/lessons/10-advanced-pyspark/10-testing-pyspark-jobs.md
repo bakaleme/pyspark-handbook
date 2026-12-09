@@ -191,3 +191,5 @@ $ uv run pytest -q
 Test transformations as pure functions on tiny DataFrames with one shared local session.
 Assert on rows, schemas and edge cases, keep file I/O in separate integration tests, and
 make the suite fast enough to run on every change.
+
+See also [Unit testing transformations with pytest](../../cookbook.html#l-008) — to unit test transformations with pytest.

@@ -192,3 +192,5 @@ ValueError: quality checks failed: ['order_id_not_null', 'amount_non_negative', 
 Data quality checks assert the contract of a dataset: keys, ranges, allowed values,
 references and volume. Count violations in Spark, compare against thresholds, publish or
 quarantine, and keep the metrics so quality is visible over time.
+
+See also [Data quality checks with quarantine](../../cookbook.html#k-009) — to quarantine records that fail quality checks.

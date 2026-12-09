@@ -160,3 +160,5 @@ id | name | department  | salary
 ## Summary
 
 `orderBy`/`sort` give a global order and require a shuffle. `limit` slices rows, and is only meaningful after a sort. Always add tie-breakers, and place the limit after the ordering.
+
+See also [Sort rows with orderBy](../../cookbook.html#a-013) — to sort rows before taking the first few.

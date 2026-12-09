@@ -190,3 +190,5 @@ customer_id | name  | country
 A broadcast join copies a small table to every executor and joins locally, removing the
 shuffle of the big side. Use it for dimensions and lookups, keep the small side small,
 and confirm the strategy in the explain plan.
+
+See also [Broadcast a small table into a join](../../cookbook.html#j-004) — to broadcast a small lookup table into a join.

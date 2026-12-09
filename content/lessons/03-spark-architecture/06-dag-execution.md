@@ -181,3 +181,5 @@ first, partial aggregate, exchange, final aggregate.
 Spark represents a job as a DAG, optimizes it with Catalyst, and executes the physical plan
 in stages. The graph enables cross-step optimization, pipelining and lineage-based recovery.
 Reading `explain()` output is the fastest way to see what Spark will actually do.
+
+See also [Lazy Evaluation](lazy-evaluation.html) — for why nothing runs until an action asks for results.

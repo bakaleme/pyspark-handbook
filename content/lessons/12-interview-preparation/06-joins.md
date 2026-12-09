@@ -249,3 +249,5 @@ are unchanged, and assert the expected grain (one row per order, for example).
 Join correctness comes down to three checks: key uniqueness, key nulls and row counts. Join
 performance comes down to what moves: broadcast the small side, filter early and handle
 skew. Choose semi or anti when you only need existence.
+
+See also [Customers without orders](../../cookbook.html#m-004) — to find customers without any orders.

@@ -29,8 +29,18 @@ export function initCookbook() {
   toggle?.addEventListener('click', () => {
     const expanded = toggle.getAttribute('aria-expanded') === 'true';
     toggle.setAttribute('aria-expanded', String(!expanded));
-    panel.hidden = expanded;
+    if (panel) panel.hidden = expanded;
   });
+
+  // Chips are toggle buttons: keep chip-active and aria-pressed in sync.
+  // (The build emits no aria-pressed, so it is set here on init/select/clear.)
+  const syncChips = (chips, key, value) => {
+    chips.forEach((chip) => {
+      const isActive = (chip.dataset[key] || 'all') === value;
+      chip.classList.toggle('chip-active', isActive);
+      chip.setAttribute('aria-pressed', String(isActive));
+    });
+  };
 
   const updateBadge = () => {
     const active = Number(state.category !== 'all') + Number(state.difficulty !== 'all');
@@ -48,7 +58,7 @@ export function initCookbook() {
       const matches =
         (state.category === 'all' || card.dataset.category === state.category) &&
         (state.difficulty === 'all' || card.dataset.difficulty === state.difficulty) &&
-        (!query || card.dataset.search.includes(query));
+        (!query || (card.dataset.search || '').includes(query));
       card.hidden = !matches;
       if (matches) visible += 1;
     }
@@ -67,12 +77,12 @@ export function initCookbook() {
   const wireChips = (chips, key) => {
     chips.forEach((chip) => {
       chip.addEventListener('click', () => {
-        chips.forEach((other) => other.classList.remove('chip-active'));
-        chip.classList.add('chip-active');
         state[key] = chip.dataset[key] || 'all';
+        syncChips(chips, key, state[key]);
         apply();
       });
     });
+    syncChips(chips, key, state[key]);
   };
   wireChips(categoryChips, 'category');
   wireChips(difficultyChips, 'difficulty');
@@ -82,9 +92,8 @@ export function initCookbook() {
     state.category = 'all';
     state.difficulty = 'all';
     if (search) search.value = '';
-    for (const chips of [categoryChips, difficultyChips]) {
-      chips.forEach((chip, index) => chip.classList.toggle('chip-active', index === 0));
-    }
+    syncChips(categoryChips, 'category', 'all');
+    syncChips(difficultyChips, 'difficulty', 'all');
     apply();
   });
 

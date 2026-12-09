@@ -153,3 +153,5 @@ order_id,status,amount
 Actions create jobs. Jobs split into stages at shuffles, and stages run one task per
 partition. This hierarchy is how Spark schedules and retries work, and it is the language of
 the Spark UI. Reducing shuffle and skew is mostly about making stages smaller and more even.
+
+See also [DAG Execution](dag-execution.html) — for how stages are ordered into an execution plan.

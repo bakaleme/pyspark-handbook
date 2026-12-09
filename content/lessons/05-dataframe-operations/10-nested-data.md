@@ -178,3 +178,5 @@ O-1      | {city: Lagos, customer_id: 7} | [{sku: apple, price: 2.0}, {sku: pear
 ## Summary
 
 Nested data stays readable if you treat it as data with a shape: use dot access for structs, `transform`/`filter`/`aggregate` for arrays, and `explode` only when you truly need one row per element.
+
+See also [Flatten nested JSON](../../cookbook.html#h-012) — to flatten nested JSON into typed rows.

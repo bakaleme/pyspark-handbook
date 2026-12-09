@@ -395,3 +395,5 @@ Run with `pytest -q`. Then add a rule for duplicate `order_id` and a test for an
 ## Summary
 
 A production ETL job is a contract: typed input, explicit rules, visible failures, idempotent output and measurable results. The quarantine pattern keeps one bad row from stopping the batch while the threshold stops a bad batch from poisoning the warehouse. This project is the template you can extend with scheduling, alerts and real storage.
+
+See also [End-to-end mini pipeline](../../cookbook.html#k-014) — to run a complete miniature pipeline.

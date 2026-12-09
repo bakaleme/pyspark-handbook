@@ -177,3 +177,5 @@ customer_id | name             order_id | customer_id
 ## Summary
 
 Semi and anti joins answer existence questions. Semi keeps matching left rows once; anti keeps non-matching left rows once. They return only left columns, avoid row multiplication and are cheaper than join-then-deduplicate.
+
+See also [Left semi join: keep matching left rows only](../../cookbook.html#e-005) — to keep only the left rows that have a match.

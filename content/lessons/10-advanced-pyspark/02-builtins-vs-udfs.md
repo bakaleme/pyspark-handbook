@@ -211,3 +211,5 @@ name              | order_date | amount
 Check for a built-in before writing a UDF. Built-ins are optimized, code-generated and
 pushdown-friendly; UDFs are opaque and slow per row. Compose native functions for
 strings, nulls, dates, numbers, arrays and JSON whenever possible.
+
+See also [Built-in function vs UDF](../../cookbook.html#l-004) — to compare a built-in function against a UDF.

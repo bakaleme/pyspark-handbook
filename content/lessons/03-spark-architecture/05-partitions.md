@@ -158,3 +158,5 @@ Partitions are the chunks of data that become parallel tasks. File blocks, shuff
 explicit calls set their number. Repartition shuffles and can change the count either way;
 coalesce only merges. Good partition sizing and even data distribution are the foundation
 of Spark performance.
+
+See also [repartition vs coalesce](../09-performance-optimization/repartition-vs-coalesce.html) — for changing partition counts on purpose.

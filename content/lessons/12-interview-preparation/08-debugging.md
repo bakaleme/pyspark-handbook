@@ -219,3 +219,5 @@ Spark can launch a duplicate attempt for a slow task and keep the first to finis
 ## Summary
 
 Debug in layers: application, job, stage, task, exception. Decide whether the problem is code, resources or data, then prove it on a small sample. Never change configs before you can name the cause.
+
+See also [Monitoring and Debugging](../11-production-data-engineering/monitoring-debugging.html) — for a structured way to debug failing jobs.

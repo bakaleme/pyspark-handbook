@@ -165,3 +165,5 @@ print(spark.version)
 SparkSession is the single entry point for DataFrames, SQL, reads, writes and configuration.
 Build it once with `getOrCreate()`, set configs deliberately, and use temp views to mix
 DataFrame and SQL work. The SparkContext underneath still powers the lower-level APIs.
+
+See also [Creating a SparkSession](../04-pyspark-fundamentals/creating-sparksession.html) — to create a session in a local project and verify the setup.

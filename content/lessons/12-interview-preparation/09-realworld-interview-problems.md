@@ -295,3 +295,5 @@ A window is simpler and usually faster when you need "within a group, ordered". 
 ## Summary
 
 Nearly every interview problem is a dedupe, a comparison, a gap fill, a set difference or a ranking. Decide the grain, make the order deterministic, and verify with a tiny dataset. Say the pattern out loud and the code becomes short.
+
+See also [Records present in one DataFrame but not another](../../cookbook.html#m-013) — to compare records present in one frame but not another.

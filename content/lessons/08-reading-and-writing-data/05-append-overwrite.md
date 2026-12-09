@@ -181,3 +181,5 @@ snapshot content
 Append grows data, overwrite replaces it. Match the mode to the meaning of the dataset:
 event history appends, current-state snapshots overwrite, and late partitions use dynamic
 partition overwrite.
+
+See also [Append a daily batch to a partitioned table](../../cookbook.html#i-009) — to append a daily batch into a partitioned table.

@@ -176,3 +176,5 @@ Row order between customers is not guaranteed.
 ## Summary
 
 Latest per key is a ranking problem: partition by key, order by time descending plus a tie-breaker, keep row 1. It is deterministic, unlike `dropDuplicates`, and generalizes to "latest N" by changing the filter.
+
+See also [Latest record per customer](../../cookbook.html#f-009) — to pick the latest record for each customer.

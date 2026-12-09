@@ -165,3 +165,5 @@ day        | revenue
 ## Summary
 
 A moving average is `avg` over a sliding frame. Use `rowsBetween(-k+1, 0)` for a k-row trailing window, partition per series, and order by a unique time column. Choose rows or range depending on whether gaps in time matter.
+
+See also [Moving average](../../cookbook.html#f-007) — to smooth values with a moving average.

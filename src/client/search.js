@@ -49,6 +49,36 @@ export function initSearch() {
   const root = window.SITE_ROOT || '';
   let results = [];
   let selected = 0;
+  let returnFocus = null;
+
+  // JS-side ARIA wiring (layout.html markup is unchanged): the results
+  // container is a listbox when it holds options, the input drives it via
+  // aria-activedescendant, and triggers report dialog state.
+  overlay.id ||= 'search-overlay';
+  resultsEl.id ||= 'search-results';
+  resultsEl.setAttribute('aria-label', 'Search results');
+  input.setAttribute('aria-controls', resultsEl.id);
+  document.querySelector('[data-search-close]')?.setAttribute('aria-label', 'Close search');
+  const triggers = [...document.querySelectorAll('[data-search-open]')];
+  triggers.forEach((button) => {
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', overlay.id);
+    button.setAttribute('aria-expanded', 'false');
+  });
+  const syncTriggers = () => {
+    triggers.forEach((button) => button.setAttribute('aria-expanded', String(!overlay.hidden)));
+  };
+
+  const syncSelection = () => {
+    const options = [...resultsEl.querySelectorAll('.search-result')];
+    options.forEach((element, index) => {
+      const isSelected = index === selected;
+      element.classList.toggle('is-selected', isSelected);
+      element.setAttribute('aria-selected', String(isSelected));
+    });
+    if (options[selected]) input.setAttribute('aria-activedescendant', options[selected].id);
+    else input.removeAttribute('aria-activedescendant');
+  };
 
   const render = (query) => {
     resultsEl.replaceChildren();
@@ -56,6 +86,8 @@ export function initSearch() {
 
     if (!query.trim()) {
       results = [];
+      resultsEl.removeAttribute('role');
+      input.removeAttribute('aria-activedescendant');
       const hint = document.createElement('p');
       hint.className = 'search-hint';
       hint.textContent = 'Type a topic, function name or error message.';
@@ -65,6 +97,8 @@ export function initSearch() {
 
     results = mini.search(query).slice(0, 12);
     if (!results.length) {
+      resultsEl.removeAttribute('role');
+      input.removeAttribute('aria-activedescendant');
       const empty = document.createElement('p');
       empty.className = 'search-no-results';
       empty.textContent = `No matches for “${query}”. Try a shorter term.`;
@@ -72,9 +106,16 @@ export function initSearch() {
       return;
     }
 
+    resultsEl.setAttribute('role', 'listbox');
     results.forEach((result, index) => {
       const link = document.createElement('a');
       link.className = `search-result${index === selected ? ' is-selected' : ''}`;
+      link.id = `search-result-${index}`;
+      link.setAttribute('role', 'option');
+      link.setAttribute('aria-selected', String(index === selected));
+      // Focus stays on the input (aria-activedescendant); options are not
+      // separate Tab stops, but remain clickable / navigable via Enter.
+      link.tabIndex = -1;
       link.href = root + result.url;
       link.innerHTML = [
         `<span class="search-result-top"><span class="search-kind">${KIND_LABELS[result.kind] || result.kind}</span>`,
@@ -84,32 +125,51 @@ export function initSearch() {
       ].join('');
       resultsEl.append(link);
     });
+    syncSelection();
   };
 
   const move = (direction) => {
     if (!results.length) return;
     selected = (selected + direction + results.length) % results.length;
-    [...resultsEl.querySelectorAll('.search-result')].forEach((element, index) => {
-      element.classList.toggle('is-selected', index === selected);
-      if (index === selected) element.scrollIntoView({ block: 'nearest' });
-    });
+    syncSelection();
+    resultsEl.querySelectorAll('.search-result')[selected]?.scrollIntoView({ block: 'nearest' });
   };
 
-  const open = () => {
+  const open = (trigger) => {
+    if (!overlay.hidden) return;
+    // Remember where focus was (the clicked trigger — explicit because some
+    // browsers, e.g. Safari, don't focus buttons on click — or whatever had
+    // focus for Ctrl+K / "/") so close() can return it there.
+    const active = document.activeElement;
+    returnFocus =
+      trigger ||
+      (active && active !== document.body && overlay.contains(active) === false ? active : null);
     overlay.hidden = false;
+    syncTriggers();
     document.body.style.overflow = 'hidden';
     input.value = '';
     render('');
-    requestAnimationFrame(() => input.focus());
+    // Focus directly, not via requestAnimationFrame: rAF never fires in a
+    // background/hidden tab, which would leave keyboard input stranded.
+    // The overlay is already unhidden synchronously above, so this is safe.
+    input.focus();
   };
 
   const close = () => {
+    if (overlay.hidden) return;
     overlay.hidden = true;
+    syncTriggers();
     document.body.style.overflow = '';
+    input.removeAttribute('aria-activedescendant');
+    const target = returnFocus?.isConnected
+      ? returnFocus
+      : document.querySelector('[data-search-open]');
+    returnFocus = null;
+    if (typeof target?.focus === 'function') target.focus();
   };
 
-  document.querySelectorAll('[data-search-open]').forEach((button) => {
-    button.addEventListener('click', open);
+  triggers.forEach((button) => {
+    button.addEventListener('click', () => open(button));
   });
   document.querySelector('[data-search-close]')?.addEventListener('click', close);
   overlay.addEventListener('click', (event) => {

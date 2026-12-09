@@ -182,3 +182,5 @@ python is flexible
 RDDs are Spark's low-level distributed collection: lazy transformations, actions that
 trigger work, and lineage for recovery. Use pair RDDs with `reduceByKey`, avoid
 `groupByKey`, and prefer DataFrames for structured data.
+
+See also [Transformations vs Actions](../03-spark-architecture/transformations-vs-actions.html) — for which RDD operations are lazy and which trigger work.

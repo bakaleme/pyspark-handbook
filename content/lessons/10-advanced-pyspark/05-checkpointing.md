@@ -186,3 +186,5 @@ count: 100
 Checkpoints make long-running work recoverable. Streaming checkpoints hold offsets,
 state and commits; batch checkpoints cut lineage. Use durable storage, one checkpoint
 per query, and keep watermarks and cleanup in mind.
+
+See also [Structured Streaming](structured-streaming.html) — for the streaming queries that checkpointing protects.

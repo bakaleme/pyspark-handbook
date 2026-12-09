@@ -171,3 +171,5 @@ order_id,customer_id,amount,status,order_date
 Data engineering builds the reliable path from raw sources to usable data. Good pipelines
 are layered, idempotent, checked and observable. PySpark is the transformation engine in the
 middle, reading raw files and writing clean tables for analysts and models.
+
+See also [ETL vs ELT](etl-vs-elt.html) — for the main design choice inside a data engineering role.

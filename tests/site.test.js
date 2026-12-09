@@ -585,8 +585,9 @@ describe('collapsed-panel widening (site.css)', () => {
   test('both panels closed widen the lesson generously and drop the body cap', () => {
     assert.match(
       css,
-      /html\.left-collapsed\.right-collapsed \.lesson\s*\{\s*max-width:\s*1240px;/,
+      /html\.left-collapsed\.right-collapsed \.lesson\s*\{\s*max-width:\s*none;/,
     );
+    assert.ok(!css.includes('1240px'), 'both-closed lesson must not be capped below the shell width');
     assert.match(
       css,
       /html\.left-collapsed\.right-collapsed \.lesson-body\s*\{\s*max-width:\s*none;/,
@@ -599,6 +600,28 @@ describe('collapsed-panel widening (site.css)', () => {
     const single = css.indexOf('html.right-collapsed .lesson');
     const both = css.indexOf('html.left-collapsed.right-collapsed .lesson');
     assert.ok(single !== -1 && both !== -1 && both > single);
+  });
+
+  test('at <=1120px left-collapsed alone is full-width (rail is overlay-only there)', () => {
+    const start = css.indexOf('@media (min-width: 901px) and (max-width: 1120px)');
+    assert.ok(start !== -1, 'CSS: missing 901-1120px left-collapsed full-width block');
+    const block = css.slice(start, css.indexOf('@media (max-width: 900px)', start));
+    assert.match(block, /html\.left-collapsed \.lesson\s*\{\s*max-width:\s*none;/);
+    assert.match(block, /html\.left-collapsed \.lesson-body\s*\{\s*max-width:\s*none;/);
+    assert.match(
+      block,
+      /html\.left-collapsed \.content\s*\{\s*padding-left:\s*32px;\s*padding-right:\s*32px;/,
+    );
+    assert.ok(!/transition\s*:/.test(block), 'widening must be instant: no transition in the 901-1120px block');
+    assert.ok(!block.includes('right-overlay-open'), 'right overlay state must not gate article width');
+    // The block must come after the min-width: 901px widening block so its
+    // equal-specificity rules win over the one-panel-closed 960px/95ch caps.
+    const widening = css.indexOf('@media (min-width: 901px)');
+    assert.ok(widening !== -1 && start > widening, '901-1120px block must follow the >=901px widening block');
+    // Scoped with min-width: 901px, so <=900px drawer and <=640px 16px
+    // .content padding keep their own rules below untouched.
+    const mobile640 = css.slice(css.indexOf('@media (max-width: 640px)'));
+    assert.match(mobile640, /\.content\s*\{\s*padding:\s*24px 16px/);
   });
 
   test('homepage and cookbook widen on left-collapsed alone (no rail toggle there)', () => {

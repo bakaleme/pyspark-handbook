@@ -177,3 +177,5 @@ O-3      | 3           | 2024-01-20
 ## Summary
 
 `row_number` gives each row a unique number inside its window. It is the standard way to take top N rows or the newest row per key. Always provide an order and a tie-breaker, and filter after adding the column.
+
+See also [row_number: number rows inside a group](../../cookbook.html#f-001) — to number rows inside each group.

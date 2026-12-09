@@ -163,3 +163,5 @@ ETL transforms before loading; ELT loads first and transforms in storage. ETL gi
 warehouse tables and less raw history. ELT keeps everything replayable and uses warehouse
 power. PySpark can implement either style; decide by where raw data lands and who owns the
 transformations.
+
+See also [Building ETL Pipelines](../11-production-data-engineering/building-etl-pipelines.html) — to see pipeline stages built end to end.

@@ -193,3 +193,5 @@ employees
 ## Summary
 
 `select` chooses columns and `filter`/`where` chooses rows. They are narrow, cheap and appear in nearly every job. Combine conditions with `&`, `|` and `~`, always in parentheses, and filter before you drop the columns you need.
+
+See also [Filter with multiple conditions using where](../../cookbook.html#a-008) — to combine several filter conditions on rows.

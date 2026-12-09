@@ -265,3 +265,5 @@ Python interviews reward precise language: mutable vs immutable, identity vs equ
 lazy vs eager, shared vs copied. Answer with the mechanism and one edge case. In PySpark,
 the same questions explain real bugs: a shared mutable default in driver code, a slow
 membership check in a loop, or an accidental `collect()` that moves a huge table to memory.
+
+See also [Iterators and Generators](../01-python-basics/iterators-and-generators.html) — for a favourite advanced Python interview topic.
