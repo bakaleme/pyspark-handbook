@@ -440,8 +440,11 @@ ul, ol {
   display: block;
 }
 
-.menu-toggle {
+.menu-toggle,
+.rail-toggle {
   display: grid;
+  border: 1px solid var(--border);
+  background: transparent;
 }
 
 body:not(.with-rail) .rail-toggle {
@@ -2548,6 +2551,11 @@ html[data-theme="dark"] .shiki span {
     border-color: var(--border);
     color: var(--ink);
   }
+  .menu-toggle:hover,
+  .rail-toggle:hover {
+    background: var(--panel-2);
+    border-color: var(--border-strong);
+  }
   .nav-module summary:hover {
     background: var(--panel-2);
     color: var(--ink);
@@ -2653,8 +2661,22 @@ html[data-theme="dark"] .shiki span {
   .sidebar-right {
     display: none;
   }
-  .topbar-actions .rail-toggle {
-    display: none;
+  /* At this width the rail is out of the grid; the rail toggle instead
+     opens it as a fixed slide-over (html.right-overlay-open, set in ui.js).
+     Existing padding/overflow from the base .sidebar-right rule still apply. */
+  html.right-overlay-open .sidebar-right {
+    display: block;
+    position: fixed;
+    top: var(--topbar-total);
+    right: 0;
+    bottom: 0;
+    height: auto;
+    width: min(320px, 86vw);
+    z-index: 47;
+    background: var(--bg);
+    border-left: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-md);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   html.left-collapsed .app-shell,
   html.left-collapsed body.with-rail .app-shell {

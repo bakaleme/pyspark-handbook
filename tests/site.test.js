@@ -278,6 +278,64 @@ describe('built site', () => {
     assert.ok(css.includes('body:not(.with-rail) .rail-toggle'), 'CSS: right toggle must be hidden without a rail');
   });
 
+  test('sidebar toggles are prominent and the right toggle is a slide-over at <=1120px', () => {
+    const css = fs.readFileSync(path.join(DIST, 'assets/css/site.css'), 'utf8');
+    const bundle = fs.readFileSync(path.join(DIST, 'assets/js/app.js'), 'utf8');
+    const lesson = fs.readFileSync(
+      path.join(DIST, 'lessons/01-python-basics/variables-and-data-types.html'),
+      'utf8',
+    );
+    assert.ok(lesson.includes('title="Toggle course navigation"'), 'left toggle: missing title tooltip');
+    assert.ok(lesson.includes('title="Toggle on-this-page panel"'), 'right toggle: missing title tooltip');
+
+    // Both toggles get a bordered button look (no transition: all).
+    const toggleBlock = css.match(/\.menu-toggle,\s*\.rail-toggle\s*\{([^}]*)\}/);
+    assert.ok(toggleBlock, 'CSS: missing .menu-toggle, .rail-toggle rule');
+    assert.match(toggleBlock[1], /border:\s*1px solid var\(--border\)/);
+    assert.match(toggleBlock[1], /background:\s*transparent/);
+    assert.ok(!toggleBlock[1].includes('transition: all'), 'toggle rule must not use transition: all');
+
+    // Hover is gated behind a fine-pointer hover query.
+    const hoverIndex = css.indexOf('@media (hover: hover) and (pointer: fine)');
+    assert.ok(hoverIndex !== -1, 'CSS: missing hover gating media query');
+    assert.match(
+      css.slice(hoverIndex),
+      /\.menu-toggle:hover,\s*\.rail-toggle:hover\s*\{[^}]*background:\s*var\(--panel-2\)[^}]*border-color:\s*var\(--border-strong\)/,
+      'CSS: toggle hover must use panel-2 background and border-strong',
+    );
+
+    // The old ≤1120px hiding rule is gone: the rail toggle stays usable
+    // there, but the rail itself is out of the grid until opened as overlay.
+    assert.ok(
+      !/\.topbar-actions\s+\.rail-toggle\s*\{[^}]*display:\s*none/.test(css),
+      'CSS: rail toggle must not be display:none at <=1120px',
+    );
+    assert.match(
+      css,
+      /@media \(max-width: 1120px\)[\s\S]*?\.sidebar-right\s*\{\s*display:\s*none/,
+      'CSS: rail must stay out of the grid at <=1120px when overlay is closed',
+    );
+    const overlayBlock = css.match(/html\.right-overlay-open\s+\.sidebar-right\s*\{([^}]*)\}/);
+    assert.ok(overlayBlock, 'CSS: missing html.right-overlay-open .sidebar-right overlay rule');
+    assert.match(overlayBlock[1], /display:\s*block/);
+    assert.match(overlayBlock[1], /position:\s*fixed/);
+    assert.match(overlayBlock[1], /top:\s*var\(--topbar-total\)/);
+    assert.match(overlayBlock[1], /right:\s*0/);
+    assert.match(overlayBlock[1], /bottom:\s*0/);
+    assert.match(overlayBlock[1], /width:\s*min\(320px, 86vw\)/);
+    assert.match(overlayBlock[1], /z-index:\s*47/);
+    assert.match(overlayBlock[1], /background:\s*var\(--bg\)/);
+    assert.match(overlayBlock[1], /border-left:\s*1px solid var\(--border-strong\)/);
+    assert.match(overlayBlock[1], /box-shadow:\s*var\(--shadow-md\)/);
+    assert.match(overlayBlock[1], /env\(safe-area-inset-bottom/);
+
+    // Overlay toggle / scrim / breakpoint logic in the built bundle.
+    assert.ok(bundle.includes('right-overlay-open'), 'bundle: missing right-overlay-open logic');
+    assert.ok(bundle.includes('(max-width: 1120px)'), 'bundle: missing 1120px matchMedia logic');
+    assert.ok(bundle.includes('Close on-this-page panel'), 'bundle: missing right toggle close label');
+    assert.ok(bundle.includes('Open on-this-page panel'), 'bundle: missing right toggle open label');
+  });
+
   test('client bundle and search index were generated', () => {
     assert.ok(fs.existsSync(path.join(DIST, 'assets/js/app.js')));
     assert.ok(fs.existsSync(path.join(DIST, 'assets/js/search-index.js')));

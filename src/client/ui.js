@@ -19,6 +19,7 @@ export function initNavDrawer() {
 
   const LAYOUT_KEY = 'pyspark-layout-v1';
   const mobileQuery = window.matchMedia('(max-width: 900px)');
+  const rightOverlayQuery = window.matchMedia('(max-width: 1120px)');
   const root = document.documentElement;
 
   const readLayout = () => {
@@ -45,6 +46,12 @@ export function initNavDrawer() {
   };
 
   const isMobileOpen = () => document.body.classList.contains('nav-open');
+  const isRightOverlayOpen = () => root.classList.contains('right-overlay-open');
+
+  // The scrim is shared by both drawers: visible while either is open.
+  const syncScrim = () => {
+    if (scrim) scrim.hidden = !(isMobileOpen() || isRightOverlayOpen());
+  };
 
   const syncLeftToggle = () => {
     if (!toggle) return;
@@ -57,7 +64,11 @@ export function initNavDrawer() {
 
   const syncRailToggle = () => {
     if (!railToggle) return;
-    const open = !root.classList.contains('right-collapsed');
+    // At ≤1120px the rail is an overlay, so its state is the overlay class;
+    // above that width it is the persisted desktop collapsed class.
+    const open = rightOverlayQuery.matches
+      ? isRightOverlayOpen()
+      : !root.classList.contains('right-collapsed');
     railToggle.setAttribute('aria-expanded', String(open));
     railToggle.setAttribute(
       'aria-label',
@@ -67,14 +78,26 @@ export function initNavDrawer() {
 
   const openDrawer = () => {
     document.body.classList.add('nav-open');
-    if (scrim) scrim.hidden = false;
+    syncScrim();
     syncLeftToggle();
   };
 
   const closeDrawer = () => {
     document.body.classList.remove('nav-open');
-    if (scrim) scrim.hidden = true;
+    syncScrim();
     syncLeftToggle();
+  };
+
+  const openRightOverlay = () => {
+    root.classList.add('right-overlay-open');
+    syncScrim();
+    syncRailToggle();
+  };
+
+  const closeRightOverlay = () => {
+    root.classList.remove('right-overlay-open');
+    syncScrim();
+    syncRailToggle();
   };
 
   // The head script already applied these classes before first paint, so
@@ -97,26 +120,39 @@ export function initNavDrawer() {
   });
 
   railToggle?.addEventListener('click', () => {
+    if (rightOverlayQuery.matches) {
+      // Overlay mode: toggle the slide-over only — never touch the
+      // persisted desktop right-collapsed state.
+      if (isRightOverlayOpen()) closeRightOverlay();
+      else openRightOverlay();
+      return;
+    }
     root.classList.toggle('right-collapsed');
     persistLayout();
     syncRailToggle();
   });
 
-  scrim?.addEventListener('click', closeDrawer);
+  scrim?.addEventListener('click', () => {
+    closeDrawer();
+    closeRightOverlay();
+  });
   sidebar?.addEventListener('click', (event) => {
     if (event.target.closest('a') && mobileQuery.matches) closeDrawer();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && isMobileOpen()) closeDrawer();
+    if (event.key !== 'Escape') return;
+    if (isMobileOpen()) closeDrawer();
+    if (isRightOverlayOpen()) closeRightOverlay();
   });
 
   const onBreakpointChange = () => {
     // Leaving the drawer breakpoint with the drawer open would strand the
     // scrim over the desktop layout; clear it, keeping the persisted
-    // desktop collapsed state untouched.
+    // desktop collapsed state untouched. syncScrim keeps the scrim up if
+    // the right overlay is still open at this width.
     if (!mobileQuery.matches && isMobileOpen()) {
       document.body.classList.remove('nav-open');
-      if (scrim) scrim.hidden = true;
+      syncScrim();
     }
     syncLeftToggle();
   };
@@ -124,6 +160,22 @@ export function initNavDrawer() {
     mobileQuery.addEventListener('change', onBreakpointChange);
   } else {
     mobileQuery.addListener?.(onBreakpointChange);
+  }
+
+  const onRightOverlayBreakpointChange = () => {
+    // Crossing above 1120px with the overlay open: drop back to the static
+    // rail. Hide the scrim unless the left drawer is open (it only exists
+    // at ≤900px, so this is simply "not nav-open" at wider widths).
+    if (!rightOverlayQuery.matches && isRightOverlayOpen()) {
+      root.classList.remove('right-overlay-open');
+      if (scrim && !isMobileOpen()) scrim.hidden = true;
+    }
+    syncRailToggle();
+  };
+  if (typeof rightOverlayQuery.addEventListener === 'function') {
+    rightOverlayQuery.addEventListener('change', onRightOverlayBreakpointChange);
+  } else {
+    rightOverlayQuery.addListener?.(onRightOverlayBreakpointChange);
   }
 }
 
