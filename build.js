@@ -2,6 +2,7 @@
 // Run with: bun build.js
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { curriculum, site } from './content/curriculum.js';
@@ -10,6 +11,10 @@ import { createComponents } from './lib/components.js';
 import { createCodeHighlighter } from './lib/highlight.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+// First 10 hex chars of sha256(css + app.js + course-data.js + search-index.js).
+// Set in build() before any page renders; renderLayout refuses to render
+// without it so pages never ship with an unversioned (?v=) asset URL.
+let ASSET_VERSION = '';
 const SRC = path.join(ROOT, 'src');
 const CONTENT = path.join(ROOT, 'content');
 const DIST = path.join(ROOT, 'dist');
@@ -247,7 +252,11 @@ function renderLayout({
   rightRail = '',
   extraScripts = '',
 }) {
+  if (!ASSET_VERSION) {
+    throw new Error('ASSET_VERSION is not set: compute it before rendering any page');
+  }
   const tokens = {
+    ASSET_VERSION: escapeHtml(ASSET_VERSION),
     PAGE_TITLE: escapeHtml(pageTitle),
     META_DESCRIPTION: escapeHtml(metaDescription || site.description),
     BODY_CLASS: escapeHtml(bodyClass),
@@ -678,7 +687,8 @@ async function build() {
   if (bundle.outputs.length !== 1) {
     throw new Error(`Client bundle produced ${bundle.outputs.length} outputs, expected exactly 1`);
   }
-  write(path.join(DIST, 'assets', 'js', 'app.js'), await bundle.outputs[0].text());
+  const appJsText = await bundle.outputs[0].text();
+  write(path.join(DIST, 'assets', 'js', 'app.js'), appJsText);
 
   // Copy rendered videos when they exist.
   let videoCount = 0;
@@ -724,6 +734,18 @@ async function build() {
 
   const cookbookCount = cookbook.examples.length;
 
+  // Generate the client data files before rendering any page, so their exact
+  // contents can be hashed into ASSET_VERSION and written verbatim below.
+  // They only depend on modules/cookbook/glossary, all already loaded.
+  const courseDataJs = `window.COURSE = ${safeJson(courseData)};\n`;
+  const searchIndexJs = `window.SEARCH_INDEX = ${safeJson(buildSearchIndex(modules, cookbook, glossary))};\n`;
+  const versionHash = createHash('sha256');
+  versionHash.update(read(path.join(SRC, 'assets', 'css', 'site.css')));
+  versionHash.update(appJsText);
+  versionHash.update(courseDataJs);
+  versionHash.update(searchIndexJs);
+  ASSET_VERSION = versionHash.digest('hex').slice(0, 10);
+
   // Lesson pages.
   for (const module of modules) {
     for (const lesson of module.lessons) {
@@ -758,16 +780,9 @@ async function build() {
   // asset and navigation links relative to the root.
   write(path.join(DIST, '404.html'), renderNotFound(renderNav(modules, '', '', cookbookCount), ''));
 
-  // Client data files.
-  write(
-    path.join(DIST, 'assets', 'js', 'course-data.js'),
-    `window.COURSE = ${safeJson(courseData)};\n`,
-  );
-  const searchIndex = buildSearchIndex(modules, cookbook, glossary);
-  write(
-    path.join(DIST, 'assets', 'js', 'search-index.js'),
-    `window.SEARCH_INDEX = ${safeJson(searchIndex)};\n`,
-  );
+  // Client data files (generated and hashed above; written verbatim).
+  write(path.join(DIST, 'assets', 'js', 'course-data.js'), courseDataJs);
+  write(path.join(DIST, 'assets', 'js', 'search-index.js'), searchIndexJs);
 
   // GitHub Pages: skip Jekyll so all static assets serve verbatim.
   write(path.join(DIST, '.nojekyll'), '');

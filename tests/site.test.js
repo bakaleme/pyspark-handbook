@@ -3,6 +3,7 @@ import { test, describe } from 'bun:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { parseFrontmatter, slugify, createMarkdownRenderer } from '../lib/markdown.js';
 import { createComponents } from '../lib/components.js';
 import { curriculum } from '../content/curriculum.js';
@@ -256,6 +257,54 @@ describe('built site', () => {
     assert.ok(html.includes('window.SITE_ROOT = "../../";'), 'nested lesson missing SITE_ROOT');
   });
 
+  test('built pages version css/js assets with a shared content hash', () => {
+    const index = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
+    const lesson = fs.readFileSync(
+      path.join(DIST, 'lessons/01-python-basics/variables-and-data-types.html'),
+      'utf8',
+    );
+    const version = (html, pattern, label) => {
+      const match = html.match(pattern);
+      assert.ok(match, `${label}: missing ?v=<10 hex chars> asset version`);
+      return match[1];
+    };
+    const cssVersion = version(index, /site\.css\?v=([a-f0-9]{10})/, 'index.html site.css');
+    assert.equal(version(index, /app\.js\?v=([a-f0-9]{10})/, 'index.html app.js'), cssVersion);
+    assert.equal(
+      version(index, /course-data\.js\?v=([a-f0-9]{10})/, 'index.html course-data.js'),
+      cssVersion,
+    );
+    assert.equal(
+      version(index, /search-index\.js\?v=([a-f0-9]{10})/, 'index.html search-index.js'),
+      cssVersion,
+    );
+    assert.equal(
+      version(lesson, /site\.css\?v=([a-f0-9]{10})/, 'lesson site.css'),
+      cssVersion,
+      'lesson page site.css version must match index.html',
+    );
+    assert.equal(
+      version(lesson, /app\.js\?v=([a-f0-9]{10})/, 'lesson app.js'),
+      cssVersion,
+      'lesson page app.js version must match index.html',
+    );
+
+    const hash = createHash('sha256');
+    for (const file of [
+      'assets/css/site.css',
+      'assets/js/app.js',
+      'assets/js/course-data.js',
+      'assets/js/search-index.js',
+    ]) {
+      hash.update(fs.readFileSync(path.join(DIST, file), 'utf8'));
+    }
+    assert.equal(
+      cssVersion,
+      hash.digest('hex').slice(0, 10),
+      'asset version must be the first 10 hex chars of sha256(css+app.js+course-data+search-index)',
+    );
+  });
+
   test('built pages include both sidebar toggles, the layout head script and the on-this-page id', () => {
     for (const page of [
       'index.html',
@@ -396,7 +445,8 @@ describe('link integrity', () => {
         else if (entry.name.endsWith('.html')) {
           const html = fs.readFileSync(full, 'utf8');
           for (const match of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
-            const href = match[1];
+            // Strip the ?v=<content-hash> cache-busting query before resolving.
+            const href = match[1].split('?')[0];
             if (/^(https?:|data:|mailto:|javascript:)/.test(href) || !href) continue;
             const target = path.resolve(path.dirname(full), href);
             if (!fs.existsSync(target)) broken.push(`${path.relative(DIST, full)} -> ${href}`);
