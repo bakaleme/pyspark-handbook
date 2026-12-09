@@ -2,6 +2,8 @@
 
 A free, static-site course that takes you from zero Spark knowledge to job-ready data engineering with **Apache Spark 4.3.0**, **Python 3.14**, and **Databricks Free Edition** (Unity Catalog and Serverless compute).
 
+**Live site:** <https://bakaleme.github.io/pyspark-handbook/>
+
 ## What's inside
 
 | Area | Details |
@@ -58,7 +60,7 @@ runs `bun test`, and publishes `dist/` on every push to `main`.
 1. Push this repository to GitHub (branch `main`).
 2. In the repo, go to **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 
-The site then publishes at `https://<your-username>.github.io/pyspark-handbook/`.
+The site then publishes at <https://bakaleme.github.io/pyspark-handbook/>.
 All asset and search links are relative, and the build emits `dist/.nojekyll`, so it
 works from a project subpath without extra configuration.
 
