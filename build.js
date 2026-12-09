@@ -264,12 +264,41 @@ function renderLayout({
   );
 }
 
+// Pair the "Commonly used code" block with its line-by-line explanation as a
+// two-column grid (see .code-explain in site.css). Slices by heading position
+// rather than matching tags, so nested markup such as the code figure is
+// carried across verbatim. Lessons missing either heading are left unchanged.
+function wrapCodeAndExplanation(body) {
+  const codeStart = body.indexOf('<h2 id="commonly-used-code">');
+  const explainStart =
+    codeStart === -1 ? -1 : body.indexOf('<h2 id="line-by-line-explanation">', codeStart);
+  if (codeStart === -1 || explainStart === -1) return body;
+
+  const explainHeadingEnd = body.indexOf('</h2>', explainStart);
+  if (explainHeadingEnd === -1) return body;
+
+  const nextStart = body.indexOf('<h2 ', explainHeadingEnd);
+  const rightEnd = nextStart === -1 ? body.length : nextStart;
+
+  const left = body.slice(codeStart, explainStart);
+  const rightHeading = body.slice(explainStart, explainHeadingEnd + '</h2>'.length);
+  const rightContent = body.slice(explainHeadingEnd + '</h2>'.length, rightEnd);
+  const wrapped =
+    '<div class="code-explain">' +
+    `<section class="code-explain-panel">${left}</section>` +
+    `<section class="code-explain-panel">${rightHeading}<div class="code-explain-scroll">${rightContent}</div></section>` +
+    '</div>';
+  return body.slice(0, codeStart) + wrapped + body.slice(rightEnd);
+}
+
 function renderLesson(lesson, modules, nav, prefix, engine) {
   const toc = [];
-  const body = engine.renderMarkdown(lesson.body, {
-    toc,
-    pageId: lesson.key,
-  });
+  const body = wrapCodeAndExplanation(
+    engine.renderMarkdown(lesson.body, {
+      toc,
+      pageId: lesson.key,
+    }),
+  );
   const flat = allLessons(modules);
   const index = flat.findIndex((item) => item.url === lesson.url);
   const prev = flat[index - 1];
