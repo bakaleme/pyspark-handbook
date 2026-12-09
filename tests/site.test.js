@@ -1,0 +1,482 @@
+// Tests for the build pipeline and content integrity.
+import { test, describe } from 'bun:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseFrontmatter, slugify, createMarkdownRenderer } from '../lib/markdown.js';
+import { createComponents } from '../lib/components.js';
+import { curriculum } from '../content/curriculum.js';
+import { handleRequest } from '../serve.js';
+
+const ROOT = path.resolve(import.meta.dir, '..');
+const DIST = path.join(ROOT, 'dist');
+
+describe('markdown helpers', () => {
+  test('parseFrontmatter reads keys and arrays', () => {
+    const { data, body } = parseFrontmatter(
+      '---\ntitle: Hello\nminutes: 12\ntags: [a, b]\n---\n\nBody text',
+    );
+    assert.equal(data.title, 'Hello');
+    assert.equal(data.minutes, 12);
+    assert.deepEqual(data.tags, ['a', 'b']);
+    assert.equal(body.trim(), 'Body text');
+  });
+
+  test('slugify is stable and URL safe', () => {
+    assert.equal(slugify('select(), filter(), where()'), 'select-filter-where');
+    assert.equal(slugify('What is it?'), 'what-is-it');
+  });
+});
+
+describe('custom components', () => {
+  const components = createComponents({ highlight: (_lang, code) => `<pre><code>${code}</code></pre>` });
+  const render = createMarkdownRenderer({ components });
+
+  test('quiz block renders options and answer', () => {
+    const html = render('```quiz\n{"question":"Q?","options":["a","b"],"answer":1,"explanation":"because"}\n```');
+    assert.match(html, /data-answer="1"/);
+    assert.match(html, /quiz-option/);
+    assert.match(html, /data-explanation="because"/);
+  });
+
+  test('invalid quiz JSON fails the build', () => {
+    assert.throws(() => render('```quiz\nnot json\n```'), /Invalid JSON in quiz block/);
+  });
+
+  test('exercise block renders starter and solution', () => {
+    const html = render('```exercise\n{"title":"T","prompt":"P","starter":"x = 1","solution":"x = 2"}\n```');
+    assert.match(html, /Show solution/);
+    assert.match(html, /exercise/);
+  });
+
+  test('table of contents is collected', () => {
+    const toc = [];
+    render('## One\n\ntext\n\n### Two\n', { toc });
+    assert.deepEqual(toc.map((h) => h.text), ['One', 'Two']);
+  });
+
+  test('heading code spans contribute plain text to the toc and id', () => {
+    const toc = [];
+    const html = render('## Using `select()`\n\ntext\n', { toc });
+    assert.deepEqual(toc.map((h) => h.text), ['Using select()']);
+    assert.match(html, /<h2 id="using-select">/);
+  });
+});
+
+describe('curriculum and lessons', () => {
+  test('curriculum has 13 modules in order', () => {
+    assert.equal(curriculum.length, 13);
+    curriculum.forEach((module, index) => assert.equal(module.id, index + 1));
+  });
+
+  test('every lesson has frontmatter and required sections', () => {
+    const required = [
+      'What is it?',
+      'Why do we need it?',
+      'A simple real-world example',
+      'How it works',
+      'PySpark syntax',
+      'Commonly used code',
+      'Line-by-line explanation',
+      'Sample input',
+      'Expected output',
+      'Common mistakes',
+      'Performance tips',
+      'Interview questions',
+      'Practice exercises',
+      'Summary',
+    ];
+    const missing = [];
+    for (const module of curriculum) {
+      const dir = path.join(ROOT, 'content', 'lessons', module.slug);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+        const raw = fs.readFileSync(path.join(dir, file), 'utf8');
+        const { data, body } = parseFrontmatter(raw);
+        if (!data.title) missing.push(`${file}: missing title`);
+        let position = -1;
+        for (const section of required) {
+          const index = body.indexOf(`## ${section}`);
+          if (index === -1) missing.push(`${file}: missing "## ${section}"`);
+          else if (index < position) missing.push(`${file}: "## ${section}" is out of order`);
+          else position = index;
+        }
+        if (!/```quiz/.test(body)) missing.push(`${file}: no quiz block`);
+        if (!/```exercise/.test(body)) missing.push(`${file}: no exercise block`);
+        if (/\bTODO\b|coming soon|lorem ipsum|placeholder text|placeholder lesson|\[placeholder\]/i.test(body)) {
+          missing.push(`${file}: contains placeholder text`);
+        }
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
+  test('no lesson re-pastes a python code block inside Line-by-line explanation', () => {
+    const duplicated = [];
+    for (const module of curriculum) {
+      const dir = path.join(ROOT, 'content', 'lessons', module.slug);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+        const body = fs.readFileSync(path.join(dir, file), 'utf8');
+        const match = body.match(/## Line-by-line explanation\n([\s\S]*?)\n## /);
+        if (match && /```python\b/.test(match[1])) {
+          duplicated.push(`${module.slug}/${file}`);
+        }
+      }
+    }
+    assert.deepEqual(duplicated, []);
+  });
+
+  test('every quiz and exercise block is valid JSON with the required fields', () => {
+    const problems = [];
+    for (const module of curriculum) {
+      const dir = path.join(ROOT, 'content', 'lessons', module.slug);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+        const body = fs.readFileSync(path.join(dir, file), 'utf8');
+        for (const match of body.matchAll(/```(quiz|exercise)\n([\s\S]*?)```/g)) {
+          const [, kind, source] = match;
+          let parsed;
+          try {
+            parsed = JSON.parse(source);
+          } catch {
+            problems.push(`${file}: invalid ${kind} JSON`);
+            continue;
+          }
+          if (kind === 'quiz') {
+            if (!parsed.question) problems.push(`${file}: quiz missing question`);
+            if (!Array.isArray(parsed.options) || parsed.options.length < 2) {
+              problems.push(`${file}: quiz needs at least two options`);
+            }
+            if (!Number.isInteger(parsed.answer) || parsed.answer < 0 || parsed.answer >= (parsed.options?.length || 0)) {
+              problems.push(`${file}: quiz answer index out of range`);
+            }
+            if (!parsed.explanation) problems.push(`${file}: quiz missing explanation`);
+          } else {
+            if (!parsed.title) problems.push(`${file}: exercise missing title`);
+            if (!parsed.solution) problems.push(`${file}: exercise missing solution`);
+          }
+        }
+      }
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  test('diagram blocks only use implemented diagram names', () => {
+    const implemented = [
+      'spark-architecture',
+      'lazy-evaluation',
+      'partitions',
+      'shuffle',
+      'narrow-wide',
+      'etl-pipeline',
+      'broadcast-join',
+      'repartition-coalesce',
+    ];
+    const unknown = [];
+    for (const module of curriculum) {
+      const dir = path.join(ROOT, 'content', 'lessons', module.slug);
+      if (!fs.existsSync(dir)) continue;
+      for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.md'))) {
+        const body = fs.readFileSync(path.join(dir, file), 'utf8');
+        for (const match of body.matchAll(/```diagram\n([\s\S]*?)```/g)) {
+          let config;
+          try {
+            config = JSON.parse(match[1]);
+          } catch {
+            config = { name: match[1].trim() };
+          }
+          if (!implemented.includes(config.name)) unknown.push(`${file}: ${config.name}`);
+        }
+      }
+    }
+    assert.deepEqual(unknown, []);
+  });
+});
+
+describe('cookbook data', () => {
+  test('examples have unique ids and required fields', async () => {
+    const dir = path.join(ROOT, 'content', 'cookbook');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.js')) : [];
+    assert.ok(files.length > 0, 'no cookbook files found');
+    const required = [
+      'id',
+      'title',
+      'purpose',
+      'difficulty',
+      'imports',
+      'code',
+      'input',
+      'output',
+      'explanation',
+      'useCase',
+      'tip',
+    ];
+    const ids = new Set();
+    let total = 0;
+    for (const file of files) {
+      const mod = await import(path.join(dir, file));
+      for (const example of mod.default.examples) {
+        assert.ok(!ids.has(example.id), `duplicate id ${example.id}`);
+        ids.add(example.id);
+        total += 1;
+        for (const key of required) {
+          assert.ok(example[key], `${example.id || file}: missing required field "${key}"`);
+        }
+      }
+    }
+    assert.ok(total >= 150, `expected 150+ cookbook examples, found ${total}`);
+  });
+
+  test('code blocks do not repeat their imports', async () => {
+    const dir = path.join(ROOT, 'content', 'cookbook');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.js')) : [];
+    for (const file of files) {
+      const mod = await import(path.join(dir, file));
+      for (const example of mod.default.examples) {
+        assert.ok(
+          !/^\s*(from|import)\s+\S/m.test(example.code),
+          `${example.id}: code must not contain import lines`,
+        );
+      }
+    }
+  });
+});
+
+describe('built site', () => {
+  test('dist exists with core pages', () => {
+    for (const page of ['index.html', 'cookbook.html', 'glossary.html', 'cheat-sheet.html', 'bookmarks.html', '.nojekyll']) {
+      assert.ok(fs.existsSync(path.join(DIST, page)), `missing ${page}`);
+    }
+  });
+
+  test('nested lesson pages set relative window.SITE_ROOT for subpath hosting', () => {
+    const sample = path.join(DIST, 'lessons/01-python-basics/variables-and-data-types.html');
+    const html = fs.readFileSync(sample, 'utf8');
+    assert.ok(html.includes('window.SITE_ROOT = "../../";'), 'nested lesson missing SITE_ROOT');
+  });
+
+  test('client bundle and search index were generated', () => {
+    assert.ok(fs.existsSync(path.join(DIST, 'assets/js/app.js')));
+    assert.ok(fs.existsSync(path.join(DIST, 'assets/js/search-index.js')));
+    assert.ok(fs.existsSync(path.join(DIST, 'assets/js/course-data.js')));
+    // safeJson escapes "<" so generated JSON can never close a script tag.
+    for (const file of ['assets/js/search-index.js', 'assets/js/course-data.js']) {
+      assert.ok(
+        !fs.readFileSync(path.join(DIST, file), 'utf8').includes('</script'),
+        `${file} must not contain a literal </script>`,
+      );
+    }
+  });
+
+  test('every lesson in course-data has a unique module-qualified key', () => {
+    const source = fs.readFileSync(path.join(DIST, 'assets/js/course-data.js'), 'utf8');
+    const match = source.match(/window\.COURSE = (\{[\s\S]*\});?\s*$/);
+    assert.ok(match, 'course-data.js does not assign window.COURSE');
+    const course = JSON.parse(match[1]);
+    const lessons = course.modules.flatMap((module) => module.lessons);
+    assert.equal(lessons.length, 121);
+    assert.equal(new Set(lessons.map((lesson) => lesson.key)).size, 121);
+    for (const lesson of lessons) {
+      assert.ok(lesson.key, `${lesson.slug}: missing key`);
+      assert.equal(lesson.key, `${lesson.moduleSlug}/${lesson.slug}`);
+    }
+    // The duplicate-slug case that motivated module-qualified keys.
+    const keys = lessons.map((lesson) => lesson.key);
+    assert.ok(keys.includes('03-spark-architecture/shuffle'));
+    assert.ok(keys.includes('09-performance-optimization/shuffle'));
+  });
+
+  test('no lesson page contains unrendered markdown fences', () => {
+    const lessonDir = path.join(DIST, 'lessons');
+    if (!fs.existsSync(lessonDir)) return;
+    const bad = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.html')) {
+          const html = fs.readFileSync(full, 'utf8');
+          if (html.includes('```quiz') || html.includes('```exercise')) bad.push(full);
+        }
+      }
+    };
+    walk(lessonDir);
+    assert.deepEqual(bad, []);
+  });
+});
+
+describe('link integrity', () => {
+  test('all internal links and assets resolve', () => {
+    const broken = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.html')) {
+          const html = fs.readFileSync(full, 'utf8');
+          for (const match of html.matchAll(/(?:href|src)="([^"#]+)"/g)) {
+            const href = match[1];
+            if (/^(https?:|data:|mailto:|javascript:)/.test(href) || !href) continue;
+            const target = path.resolve(path.dirname(full), href);
+            if (!fs.existsSync(target)) broken.push(`${path.relative(DIST, full)} -> ${href}`);
+          }
+        }
+      }
+    };
+    walk(DIST);
+    assert.deepEqual(broken, []);
+  });
+});
+
+describe('PySpark 4.3 and Python 3.14 toolchain', () => {
+  test('pyproject.toml and .python-version pin Python 3.14 and pyspark==4.3.0', () => {
+    const pyproject = fs.readFileSync(path.join(ROOT, 'pyproject.toml'), 'utf8');
+    const pyver = fs.readFileSync(path.join(ROOT, '.python-version'), 'utf8').trim();
+    assert.equal(pyver, '3.14');
+    assert.match(pyproject, /pyspark==4\.3\.0/);
+    assert.match(pyproject, /requires-python\s*=\s*">=3\.11,<3\.15"/);
+  });
+
+  test('no cookbook code or imports use wildcard pyspark imports', async () => {
+    const dir = path.join(ROOT, 'content', 'cookbook');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.js')) : [];
+    for (const file of files) {
+      const mod = await import(path.join(dir, file));
+      for (const example of mod.default.examples) {
+        assert.ok(
+          !/from\s+pyspark\.sql\.(functions|types)\s+import\s+\*/.test(
+            `${example.imports}\n${example.code}`,
+          ),
+          `${example.id}: avoid wildcard pyspark imports`,
+        );
+      }
+    }
+  });
+});
+
+describe('open-source hosting', () => {
+  test('404 page exists and says Page not found', () => {
+    const file = path.join(DIST, '404.html');
+    assert.ok(fs.existsSync(file), 'missing dist/404.html');
+    assert.match(fs.readFileSync(file, 'utf8'), /Page not found/);
+  });
+
+  test('LICENSE and GitHub Pages workflow exist', () => {
+    const license = path.join(ROOT, 'LICENSE');
+    assert.ok(fs.existsSync(license), 'missing LICENSE');
+    assert.match(fs.readFileSync(license, 'utf8'), /MIT License/);
+    assert.ok(
+      fs.existsSync(path.join(ROOT, '.github', 'workflows', 'deploy.yml')),
+      'missing .github/workflows/deploy.yml',
+    );
+  });
+
+  test('built pages include og:title and site footer', () => {
+    for (const page of ['index.html', 'cookbook.html', '404.html']) {
+      const html = fs.readFileSync(path.join(DIST, page), 'utf8');
+      assert.ok(html.includes('og:title'), `${page}: missing og:title`);
+      assert.ok(html.includes('class="site-footer"'), `${page}: missing site footer`);
+    }
+  });
+
+  test('package.json and pyproject.toml use the pyspark-handbook project name', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.equal(pkg.name, 'pyspark-handbook');
+    const pyproject = fs.readFileSync(path.join(ROOT, 'pyproject.toml'), 'utf8');
+    assert.match(pyproject, /^\[project\][\s\S]*?\nname\s*=\s*"pyspark-handbook"/m);
+  });
+});
+
+describe('serve.js local preview server', () => {
+  const videoFile = path.join(DIST, 'assets', 'videos', 'shuffle.mp4');
+  const get = (pathname, init = {}) =>
+    handleRequest(new Request(`http://localhost${pathname}`, init));
+
+  test('serves files with Accept-Ranges advertised', async () => {
+    const res = await get('/assets/videos/shuffle.mp4');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('accept-ranges'), 'bytes');
+    assert.equal(res.headers.get('content-length'), String(fs.statSync(videoFile).size));
+  });
+
+  test('answers a bounded Range request with 206 and the exact bytes (MP4 seeking)', async () => {
+    const size = fs.statSync(videoFile).size;
+    const res = await get('/assets/videos/shuffle.mp4', { headers: { Range: 'bytes=0-99' } });
+    assert.equal(res.status, 206);
+    assert.equal(res.headers.get('content-range'), `bytes 0-99/${size}`);
+    assert.equal(res.headers.get('content-length'), '100');
+    const body = Buffer.from(await res.arrayBuffer());
+    assert.equal(body.length, 100);
+    assert.ok(body.equals(fs.readFileSync(videoFile).subarray(0, 100)));
+  });
+
+  test('supports open-ended and suffix ranges', async () => {
+    const size = fs.statSync(videoFile).size;
+    const open = await get('/assets/videos/shuffle.mp4', {
+      headers: { Range: `bytes=${size - 10}-` },
+    });
+    assert.equal(open.status, 206);
+    assert.equal((await open.arrayBuffer()).byteLength, 10);
+
+    const suffix = await get('/assets/videos/shuffle.mp4', { headers: { Range: 'bytes=-25' } });
+    assert.equal(suffix.status, 206);
+    assert.equal(suffix.headers.get('content-range'), `bytes ${size - 25}-${size - 1}/${size}`);
+    assert.equal((await suffix.arrayBuffer()).byteLength, 25);
+  });
+
+  test('rejects unsatisfiable ranges with 416 and ignores malformed ones', async () => {
+    const size = fs.statSync(videoFile).size;
+    const res = await get('/assets/videos/shuffle.mp4', {
+      headers: { Range: `bytes=${size + 100}-` },
+    });
+    assert.equal(res.status, 416);
+    assert.equal(res.headers.get('content-range'), `bytes */${size}`);
+
+    const malformed = await get('/assets/videos/shuffle.mp4', {
+      headers: { Range: 'bytes=abc-def' },
+    });
+    assert.equal(malformed.status, 200);
+  });
+
+  test('missing pages serve dist/404.html with a real 404 status', async () => {
+    const res = await get('/no-such-page.html');
+    assert.equal(res.status, 404);
+    assert.match(res.headers.get('content-type') || '', /text\/html/);
+    assert.match(await res.text(), /Page not found/);
+  });
+
+  test('encoded traversal cannot escape dist/', async () => {
+    const res = await get('/%2e%2e%2fserve.js');
+    assert.equal(res.status, 404);
+    assert.ok(!(await res.text()).includes('Tiny static file server'));
+  });
+
+  test('a sibling directory sharing the dist/ name prefix is not served', async () => {
+    const evilDir = path.join(ROOT, 'dist-evil');
+    fs.mkdirSync(evilDir, { recursive: true });
+    try {
+      fs.writeFileSync(path.join(evilDir, 'secret.txt'), 'TOP SECRET');
+      const res = await get('/%2e%2e%2fdist-evil%2fsecret.txt');
+      assert.equal(res.status, 404);
+      assert.ok(!(await res.text()).includes('TOP SECRET'));
+    } finally {
+      fs.rmSync(evilDir, { recursive: true, force: true });
+    }
+  });
+
+  test('malformed percent-encoding is a 400, not a crash', async () => {
+    const res = await get('/%E0%A4%A');
+    assert.equal(res.status, 400);
+  });
+
+  test('HEAD returns headers only and other methods are rejected', async () => {
+    const head = await get('/assets/videos/shuffle.mp4', { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-length'), String(fs.statSync(videoFile).size));
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+
+    const post = await get('/index.html', { method: 'POST' });
+    assert.equal(post.status, 405);
+  });
+});

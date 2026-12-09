@@ -1,0 +1,18 @@
+[project]
+name = "pyspark-handbook"
+version = "1.0.0"
+description = "PySpark 4.3.0 learning platform test harness and examples"
+requires-python = ">=3.11,<3.15"
+# Core runtime: pure PySpark + PyArrow (for Arrow UDFs and fast serialization).
+# Pandas is NOT required for PySpark itself.
+dependencies = [
+    "pyspark==4.3.0",
+    "pyarrow>=20.0.0",
+]
+
+[dependency-groups]
+# Only needed to run the test suite and the 2 Pandas UDF examples (l-003, l-009).
+dev = [
+    "pytest>=8.0.0",
+    "pandas>=2.2.0,<3.0.0",
+]

@@ -1,0 +1,76 @@
+# PySpark Handbook
+
+A free, static-site course that takes you from zero Spark knowledge to job-ready data engineering with **Apache Spark 4.3.0**, **Python 3.14**, and **Databricks Free Edition** (Unity Catalog and Serverless compute).
+
+## What's inside
+
+| Area | Details |
+| --- | --- |
+| Curriculum | 13 modules, 121 lessons — in learning order, each with a quiz and a coding exercise |
+| Cookbook | 199 Spark-4.3-executed examples across Categories A–N, searchable and filterable by category and difficulty |
+| Videos | 19 custom animated fframes videos, with chapter scrubbing and Mediabunny thumbnails |
+| Glossary | 69 terms, explained in plain English |
+| Cheat sheet | 1 page with the functions and patterns you reach for most |
+| Projects | 6 end-to-end projects, from CSV-to-Parquet ETL to a production-style ETL pipeline |
+| Features | Client-side search, progress, bookmarks, quizzes, and dark & light themes — no backend, no login |
+
+## Curriculum
+
+1. Python Basics
+2. Data Engineering Basics
+3. Spark Architecture
+4. PySpark Fundamentals
+5. DataFrame Operations
+6. Joins and Aggregations
+7. Window Functions
+8. Reading and Writing Data
+9. Performance Optimization
+10. Advanced PySpark
+11. Production Data Engineering
+12. Interview Preparation
+13. Real-World Projects
+
+## Run it locally
+
+```bash
+bun install && bun build.js && bun serve.js
+```
+
+Then open <http://localhost:4321>. The build generates the static site into `dist/`;
+progress and bookmarks are stored only in your browser.
+
+## Test
+
+```bash
+bun test                                      # site build, content, and link integrity
+uv run python tests/test_cookbook.py          # execute every cookbook example on Spark 4.3.0
+```
+
+The Python harness pins Python 3.14 (via `.python-version` and `pyproject.toml`) and
+`pyspark==4.3.0`. Set up its environment once with `uv sync`; a JDK is also required
+(Java 17 or newer).
+
+## Deploy to GitHub Pages
+
+The repo includes `.github/workflows/deploy.yml`, which builds the site with Bun,
+runs `bun test`, and publishes `dist/` on every push to `main`.
+
+1. Push this repository to GitHub (branch `main`).
+2. In the repo, go to **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+The site then publishes at `https://<your-username>.github.io/pyspark-handbook/`.
+All asset and search links are relative, and the build emits `dist/.nojekyll`, so it
+works from a project subpath without extra configuration.
+
+## Tech & credits
+
+- [Bun](https://bun.sh) — build, bundle, serve, and test (`build.js`, `serve.js`)
+- [Marked](https://marked.js.org) and [Shiki](https://shiki.style) — Markdown rendering and syntax highlighting at build time
+- [MiniSearch](https://github.com/lucaong/minisearch) — client-side search
+- [Mediabunny](https://mediabunny.dev) — video thumbnails in the browser
+- [fframes](https://github.com/dmtrKovalenko/fframes) — animated explainer videos (see `videos/README.md`)
+- [Apache Spark 4.3.0](https://spark.apache.org/docs/latest/) / PySpark 4.3.0 — the platform taught, and used to execute every cookbook example
+
+## License
+
+[MIT](LICENSE) — Copyright (c) 2026 PySpark Handbook contributors.

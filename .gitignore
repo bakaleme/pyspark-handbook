@@ -1,0 +1,23 @@
+# Dependencies & build output
+node_modules/
+dist/
+.DS_Store
+*.log
+
+# Python / Spark local runtime
+.venv/
+__pycache__/
+.pytest_cache/
+spark-warehouse/
+metastore_db/
+derby.log
+tests/generated/
+
+# fframes build/preview artifacts (videos/rendered/*.mp4 IS committed for GitHub Pages!)
+videos/*/target/
+videos/*/*.mp4
+!videos/rendered/*.mp4
+videos/*/strip.png
+videos/*/onion.png
+videos/*/frames/
+videos/shim/*.so
