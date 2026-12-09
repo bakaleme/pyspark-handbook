@@ -493,6 +493,58 @@ html.left-collapsed.right-collapsed body.with-rail .app-shell {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Progressive widening as panels close (desktop only). The grid above frees
+   the column, but .lesson / .lesson-body / .page-home .content /
+   .cookbook-list have their own max-width caps, so without these rules
+   closing a panel would only grow empty margins. The change is instant on
+   purpose: the toggle is user-initiated (CLS-exempt) and max-width is a
+   layout property, so it is never transitioned. Scoped to >900px because
+   at <=900px the grid is already single-column, the left sidebar is a
+   drawer, and the mobile .content paddings must not be overridden. */
+@media (min-width: 901px) {
+  /* One panel closed: moderate widening. Lesson pages have both panels;
+     the rail toggle is hidden on non-rail pages, so gate home/cookbook
+     widening on left-collapsed alone. */
+  html.left-collapsed .lesson,
+  html.right-collapsed .lesson {
+    max-width: 960px;
+  }
+
+  html.left-collapsed .lesson-body,
+  html.right-collapsed .lesson-body {
+    max-width: 95ch;
+  }
+
+  html.left-collapsed .page-home .content {
+    max-width: 1320px;
+  }
+
+  html.left-collapsed .cookbook-list {
+    max-width: 1200px;
+  }
+
+  html.left-collapsed .cookbook-io {
+    max-width: none;
+  }
+
+  /* Both panels closed: use the freed space generously (still capped by
+     the shell's 1680px max-width). Dropping the .lesson-body cap lets code
+     blocks, .code-explain panels, tables and videos stretch to the
+     article width instead of staying at the old 75ch measure. */
+  html.left-collapsed.right-collapsed .lesson {
+    max-width: 1240px;
+  }
+
+  html.left-collapsed.right-collapsed .lesson-body {
+    max-width: none;
+  }
+
+  html.left-collapsed.right-collapsed .content {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
 .sidebar {
   min-width: 0;
 }

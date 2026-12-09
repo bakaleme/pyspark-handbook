@@ -560,3 +560,64 @@ describe('serve.js local preview server', () => {
     assert.equal(post.status, 405);
   });
 });
+
+describe('collapsed-panel widening (site.css)', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/assets/css/site.css'), 'utf8');
+
+  test('default reading measure is unchanged (the caps are not simply removed)', () => {
+    assert.match(css, /\.lesson\s*\{\s*max-width:\s*800px;/);
+    assert.match(css, /\.lesson-body\s*\{\s*max-width:\s*75ch;/);
+    assert.match(css, /\.page-home \.content\s*\{[^}]*max-width:\s*1080px;/);
+    assert.match(css, /\.cookbook-list\s*\{\s*max-width:\s*900px;/);
+  });
+
+  test('one panel closed widens the lesson moderately', () => {
+    assert.match(
+      css,
+      /html\.left-collapsed \.lesson,\s*html\.right-collapsed \.lesson\s*\{\s*max-width:\s*960px;/,
+    );
+    assert.match(
+      css,
+      /html\.left-collapsed \.lesson-body,\s*html\.right-collapsed \.lesson-body\s*\{\s*max-width:\s*95ch;/,
+    );
+  });
+
+  test('both panels closed widen the lesson generously and drop the body cap', () => {
+    assert.match(
+      css,
+      /html\.left-collapsed\.right-collapsed \.lesson\s*\{\s*max-width:\s*1240px;/,
+    );
+    assert.match(
+      css,
+      /html\.left-collapsed\.right-collapsed \.lesson-body\s*\{\s*max-width:\s*none;/,
+    );
+    assert.match(
+      css,
+      /html\.left-collapsed\.right-collapsed \.content\s*\{\s*padding-left:\s*32px;\s*padding-right:\s*32px;/,
+    );
+    // Both-closed rules come after the single-closed rules.
+    const single = css.indexOf('html.right-collapsed .lesson');
+    const both = css.indexOf('html.left-collapsed.right-collapsed .lesson');
+    assert.ok(single !== -1 && both !== -1 && both > single);
+  });
+
+  test('homepage and cookbook widen on left-collapsed alone (no rail toggle there)', () => {
+    assert.match(css, /html\.left-collapsed \.page-home \.content\s*\{\s*max-width:\s*1320px;/);
+    assert.match(css, /html\.left-collapsed \.cookbook-list\s*\{\s*max-width:\s*1200px;/);
+    assert.match(css, /html\.left-collapsed \.cookbook-io\s*\{\s*max-width:\s*none;/);
+  });
+
+  test('widening is desktop-only and instant (no width/max-width transition)', () => {
+    const start = css.indexOf('@media (min-width: 901px)');
+    assert.ok(start !== -1, 'CSS: widening must be scoped to @media (min-width: 901px)');
+    const block = css.slice(start, css.indexOf('.sidebar {', start));
+    assert.ok(block.includes('html.left-collapsed.right-collapsed .lesson'));
+    assert.ok(block.includes('html.left-collapsed.right-collapsed .lesson-body'));
+    assert.ok(!/transition\s*:/.test(block), 'widening must be instant: no transition in the widening block');
+    // Mobile keeps its own single-column rules: the <=900px block still
+    // drops the lesson cap, and the desktop widening cannot leak into it.
+    const mobile = css.slice(css.indexOf('@media (max-width: 900px)'));
+    assert.match(mobile, /\.lesson\s*\{\s*max-width:\s*none;/);
+    assert.ok(!mobile.slice(0, mobile.indexOf('@media (max-width: 640px)')).includes('1240px'));
+  });
+});
