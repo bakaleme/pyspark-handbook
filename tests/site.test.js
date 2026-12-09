@@ -256,6 +256,28 @@ describe('built site', () => {
     assert.ok(html.includes('window.SITE_ROOT = "../../";'), 'nested lesson missing SITE_ROOT');
   });
 
+  test('built pages include both sidebar toggles, the layout head script and the on-this-page id', () => {
+    for (const page of [
+      'index.html',
+      'cookbook.html',
+      'lessons/01-python-basics/variables-and-data-types.html',
+    ]) {
+      const html = fs.readFileSync(path.join(DIST, page), 'utf8');
+      assert.ok(html.includes('menu-toggle'), `${page}: missing left sidebar toggle`);
+      assert.ok(html.includes('aria-controls="course-nav"'), `${page}: left toggle must control course-nav`);
+      assert.ok(html.includes('rail-toggle'), `${page}: missing right sidebar toggle`);
+      assert.ok(html.includes('aria-controls="on-this-page"'), `${page}: right toggle must control on-this-page`);
+      assert.ok(html.includes('id="on-this-page"'), `${page}: missing id="on-this-page" on the right aside`);
+      assert.ok(html.includes('pyspark-layout-v1'), `${page}: missing pyspark-layout-v1 head script`);
+      assert.ok(html.includes('left-collapsed'), `${page}: head script must apply left-collapsed`);
+      assert.ok(html.includes('right-collapsed'), `${page}: head script must apply right-collapsed`);
+    }
+    const css = fs.readFileSync(path.join(DIST, 'assets/css/site.css'), 'utf8');
+    assert.ok(css.includes('html.left-collapsed .sidebar-left'), 'CSS: missing html.left-collapsed .sidebar-left rule');
+    assert.ok(css.includes('html.right-collapsed .sidebar-right'), 'CSS: missing html.right-collapsed .sidebar-right rule');
+    assert.ok(css.includes('body:not(.with-rail) .rail-toggle'), 'CSS: right toggle must be hidden without a rail');
+  });
+
   test('client bundle and search index were generated', () => {
     assert.ok(fs.existsSync(path.join(DIST, 'assets/js/app.js')));
     assert.ok(fs.existsSync(path.join(DIST, 'assets/js/search-index.js')));

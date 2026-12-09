@@ -12,32 +12,119 @@ export function toast(message) {
 
 export function initNavDrawer() {
   const toggle = document.querySelector('.menu-toggle');
+  const railToggle = document.querySelector('.rail-toggle');
   const scrim = document.querySelector('[data-scrim]');
   const sidebar = document.getElementById('course-nav');
-  if (!toggle || !sidebar) return;
+  if (!toggle && !railToggle) return;
 
-  const isOpen = () => document.body.classList.contains('nav-open');
+  const LAYOUT_KEY = 'pyspark-layout-v1';
+  const mobileQuery = window.matchMedia('(max-width: 900px)');
+  const root = document.documentElement;
 
-  const open = () => {
+  const readLayout = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}');
+      return { left: parsed.left !== false, right: parsed.right !== false };
+    } catch {
+      return { left: true, right: true };
+    }
+  };
+
+  const persistLayout = () => {
+    try {
+      localStorage.setItem(
+        LAYOUT_KEY,
+        JSON.stringify({
+          left: !root.classList.contains('left-collapsed'),
+          right: !root.classList.contains('right-collapsed'),
+        }),
+      );
+    } catch {
+      // Storage unavailable (private mode etc.) — the class toggle still works.
+    }
+  };
+
+  const isMobileOpen = () => document.body.classList.contains('nav-open');
+
+  const syncLeftToggle = () => {
+    if (!toggle) return;
+    const open = mobileQuery.matches
+      ? isMobileOpen()
+      : !root.classList.contains('left-collapsed');
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close course navigation' : 'Open course navigation');
+  };
+
+  const syncRailToggle = () => {
+    if (!railToggle) return;
+    const open = !root.classList.contains('right-collapsed');
+    railToggle.setAttribute('aria-expanded', String(open));
+    railToggle.setAttribute(
+      'aria-label',
+      open ? 'Close on-this-page panel' : 'Open on-this-page panel',
+    );
+  };
+
+  const openDrawer = () => {
     document.body.classList.add('nav-open');
-    toggle.setAttribute('aria-expanded', 'true');
     if (scrim) scrim.hidden = false;
+    syncLeftToggle();
   };
 
-  const close = () => {
+  const closeDrawer = () => {
     document.body.classList.remove('nav-open');
-    toggle.setAttribute('aria-expanded', 'false');
     if (scrim) scrim.hidden = true;
+    syncLeftToggle();
   };
 
-  toggle.addEventListener('click', () => (isOpen() ? close() : open()));
-  scrim?.addEventListener('click', close);
-  sidebar.addEventListener('click', (event) => {
-    if (event.target.closest('a') && window.matchMedia('(max-width: 900px)').matches) close();
+  // The head script already applied these classes before first paint, so
+  // re-applying the persisted state here is idempotent — never a flash.
+  const initial = readLayout();
+  root.classList.toggle('left-collapsed', !initial.left);
+  root.classList.toggle('right-collapsed', !initial.right);
+  syncLeftToggle();
+  syncRailToggle();
+
+  toggle?.addEventListener('click', () => {
+    if (mobileQuery.matches) {
+      if (isMobileOpen()) closeDrawer();
+      else openDrawer();
+      return;
+    }
+    root.classList.toggle('left-collapsed');
+    persistLayout();
+    syncLeftToggle();
+  });
+
+  railToggle?.addEventListener('click', () => {
+    root.classList.toggle('right-collapsed');
+    persistLayout();
+    syncRailToggle();
+  });
+
+  scrim?.addEventListener('click', closeDrawer);
+  sidebar?.addEventListener('click', (event) => {
+    if (event.target.closest('a') && mobileQuery.matches) closeDrawer();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && isOpen()) close();
+    if (event.key === 'Escape' && isMobileOpen()) closeDrawer();
   });
+
+  const onBreakpointChange = () => {
+    // Leaving the drawer breakpoint with the drawer open would strand the
+    // scrim over the desktop layout; clear it, keeping the persisted
+    // desktop collapsed state untouched.
+    if (!mobileQuery.matches && isMobileOpen()) {
+      document.body.classList.remove('nav-open');
+      if (scrim) scrim.hidden = true;
+    }
+    syncLeftToggle();
+  };
+  if (typeof mobileQuery.addEventListener === 'function') {
+    mobileQuery.addEventListener('change', onBreakpointChange);
+  } else {
+    mobileQuery.addListener?.(onBreakpointChange);
+  }
 }
 
 export async function copyText(text) {

@@ -441,6 +441,10 @@ ul, ol {
 }
 
 .menu-toggle {
+  display: grid;
+}
+
+body:not(.with-rail) .rail-toggle {
   display: none;
 }
 
@@ -456,6 +460,34 @@ ul, ol {
 
 body.with-rail .app-shell {
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--rail-w);
+}
+
+/* Sidebar toggles: classes on <html> are the persisted state, applied by
+   the head script before first paint, so collapsing never shifts after
+   render. Show/hide is instant — no width/grid transitions. */
+html.left-collapsed .sidebar-left {
+  display: none;
+}
+
+html.right-collapsed .sidebar-right {
+  display: none;
+}
+
+html.left-collapsed .app-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html.left-collapsed body.with-rail .app-shell {
+  grid-template-columns: minmax(0, 1fr) var(--rail-w);
+}
+
+html.right-collapsed body.with-rail .app-shell {
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+}
+
+html.left-collapsed.right-collapsed .app-shell,
+html.left-collapsed.right-collapsed body.with-rail .app-shell {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .sidebar {
@@ -2621,6 +2653,20 @@ html[data-theme="dark"] .shiki span {
   .sidebar-right {
     display: none;
   }
+  .topbar-actions .rail-toggle {
+    display: none;
+  }
+  html.left-collapsed .app-shell,
+  html.left-collapsed body.with-rail .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html.right-collapsed body.with-rail .app-shell {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  }
+  html.left-collapsed.right-collapsed .app-shell,
+  html.left-collapsed.right-collapsed body.with-rail .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 900px) {
@@ -2665,6 +2711,19 @@ html[data-theme="dark"] .shiki span {
   .app-shell,
   body.with-rail .app-shell {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* The desktop collapsed classes must not hide the mobile drawer: at this
+     width the left toggle drives body.nav-open + transform instead, and
+     JS guards the same split via matchMedia('(max-width: 900px)'). */
+  html.left-collapsed .app-shell,
+  html.left-collapsed body.with-rail .app-shell,
+  html.right-collapsed body.with-rail .app-shell,
+  html.left-collapsed.right-collapsed .app-shell,
+  html.left-collapsed.right-collapsed body.with-rail .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html.left-collapsed .sidebar-left {
+    display: block;
   }
   .sidebar-left {
     position: fixed;
