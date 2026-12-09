@@ -644,3 +644,44 @@ describe('collapsed-panel widening (site.css)', () => {
     assert.ok(!mobile.slice(0, mobile.indexOf('@media (max-width: 640px)')).includes('1240px'));
   });
 });
+
+describe('code gutter alignment (site.css)', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'src/assets/css/site.css'), 'utf8');
+
+  test('.code-gutter font metrics match the code pre rule exactly', () => {
+    const gutterBlock = css.match(/\.code-gutter\s*\{([^}]*)\}/);
+    assert.ok(gutterBlock, 'CSS: missing base .code-gutter rule');
+    const codeBlock = css.match(/\.code-highlight pre,\s*\.code-block pre\.shiki\s*\{([^}]*)\}/);
+    assert.ok(codeBlock, 'CSS: missing .code-highlight pre / .code-block pre.shiki rule');
+
+    const metric = (block, property) => {
+      const match = block[1].match(new RegExp(`${property}:\\s*([^;]+);`));
+      assert.ok(match, `CSS: missing ${property} in rule:\n${block[0]}`);
+      return match[1].trim();
+    };
+
+    // The gutter must declare exactly the code's metrics: any difference
+    // accumulates per line and the numbers drift from their code lines.
+    assert.equal(metric(gutterBlock, 'font-size'), '12.8px');
+    assert.equal(metric(gutterBlock, 'line-height'), '1.65');
+    assert.equal(metric(gutterBlock, 'font-size'), metric(codeBlock, 'font-size'));
+    assert.equal(metric(gutterBlock, 'line-height'), metric(codeBlock, 'line-height'));
+
+    // Existing gutter layout is preserved (only the font size changes).
+    assert.match(gutterBlock[1], /padding:\s*15px 10px 15px 13px;/);
+    assert.match(gutterBlock[1], /user-select:\s*none;/);
+    assert.match(gutterBlock[1], /overflow:\s*hidden;/);
+  });
+
+  test('<=640px gutter stays hidden with metrics matching the 12px code size', () => {
+    const mobile = css.slice(css.indexOf('@media (max-width: 640px)'));
+    const gutterBlock = mobile.match(/\.code-gutter\s*\{([^}]*)\}/);
+    assert.ok(gutterBlock, 'CSS: missing <=640px .code-gutter rule');
+    assert.match(gutterBlock[1], /display:\s*none;/);
+    assert.match(gutterBlock[1], /font-size:\s*12px;/);
+    assert.match(gutterBlock[1], /line-height:\s*1\.65;/);
+    const codeBlock = mobile.match(/\.code-highlight pre,\s*\.code-block pre\.shiki\s*\{([^}]*)\}/);
+    assert.ok(codeBlock, 'CSS: missing <=640px code pre rule');
+    assert.match(codeBlock[1], /font-size:\s*12px;/);
+  });
+});
