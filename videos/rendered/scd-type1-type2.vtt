@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.500
+Ada lives in London from 2024-01-01.
+
+2
+00:00:04.500 --> 00:00:09.000
+On 2024-02-01 she moves to Paris.
+
+3
+00:00:09.000 --> 00:00:15.000
+Type 1 overwrites the old city in place.
+
+4
+00:00:15.000 --> 00:00:21.000
+History is lost: January now looks like Paris.
+
+5
+00:00:21.000 --> 00:00:27.000
+Type 2 keeps history with valid dates.
+
+6
+00:00:27.000 --> 00:00:34.000
+Close row 1: valid_to set, is_current false.
+
+7
+00:00:34.000 --> 00:00:40.000
+Insert row 2: Paris, valid_from 2024-02-01.
+
+8
+00:00:40.000 --> 00:00:44.000
+Each order joins to the city valid on its date.
+
+9
+00:00:44.000 --> 00:00:48.000
+Spark 4.3 Auto CDC: __START_AT / __END_AT.

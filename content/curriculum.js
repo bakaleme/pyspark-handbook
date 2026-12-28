@@ -228,10 +228,87 @@ export const curriculum = [
   },
 ];
 
+// Five learning stages group the 13 modules into a guided journey. Each stage
+// says why it exists and what the learner can do when it is finished — the
+// "clear outcomes" part of the learning design (see docs/LEARNING-DESIGN.md).
+export const stages = [
+  {
+    id: 1,
+    slug: 'stage-1',
+    title: 'Foundations',
+    label: 'Start here',
+    description:
+      'The Python and data basics you need before touching Spark. Short, friendly lessons with no prior data engineering assumed.',
+    outcomes: [
+      'Write the Python you need for PySpark: types, loops, functions, files',
+      'Explain what a data engineer builds and where Spark fits',
+      'Tell a data lake from a warehouse, and batch from streaming',
+    ],
+    modules: [1, 2],
+  },
+  {
+    id: 2,
+    slug: 'stage-2',
+    title: 'How Spark works',
+    label: 'See inside',
+    description:
+      'What actually happens when a Spark job runs — the mental model that makes every later lesson easier.',
+    outcomes: [
+      'Describe the driver, executors and cluster manager',
+      'Explain jobs, stages, tasks and partitions',
+      'Predict when a shuffle happens and why it costs time',
+    ],
+    modules: [3],
+  },
+  {
+    id: 3,
+    slug: 'stage-3',
+    title: 'Everyday PySpark',
+    label: 'Build things',
+    description:
+      'The core toolbox. Read, clean, transform, join and summarise real datasets with DataFrames.',
+    outcomes: [
+      'Create DataFrames and select, filter and shape columns',
+      'Clean, cast and transform strings, dates, nulls and nested data',
+      'Join and aggregate datasets correctly, without duplicate rows',
+    ],
+    modules: [4, 5, 6],
+  },
+  {
+    id: 4,
+    slug: 'stage-4',
+    title: 'Real data at scale',
+    label: 'Go deeper',
+    description:
+      'Windows, file formats, performance and advanced tools — the skills that separate working code from fast, reliable code.',
+    outcomes: [
+      'Use window functions for rankings, running totals and latest records',
+      'Read and write CSV, JSON, Parquet and partitioned tables safely',
+      'Diagnose slow jobs with the Spark UI, explain plans, AQE and broadcast joins',
+    ],
+    modules: [7, 8, 9, 10],
+  },
+  {
+    id: 5,
+    slug: 'stage-5',
+    title: 'Job ready',
+    label: 'Prove it',
+    description:
+      'Production pipelines, interview practice and end-to-end projects you can show to an employer.',
+    outcomes: [
+      'Build idempotent, tested pipelines with quality checks and recovery',
+      'Answer common PySpark, SQL and architecture interview questions',
+      'Ship end-to-end projects from raw files to business-ready tables',
+    ],
+    modules: [11, 12, 13],
+  },
+];
+
 export const site = {
   title: 'PySpark: Zero to Job Ready',
   shortTitle: 'PySpark',
   description:
     'A complete, practical PySpark 4.3.0 and modern Databricks Free Edition course: from your first DataFrame to Spark SQL, Unity Catalog tables, production ETL pipelines and data engineering interviews.',
   version: '4.3.0',
+  tagline: 'Learn PySpark, one small step at a time.',
 };

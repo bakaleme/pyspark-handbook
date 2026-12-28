@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+A shuffle moves rows between tasks, grouped by key.
+
+2
+00:00:06.000 --> 00:00:11.000
+Each map task writes rows for every reduce partition.
+
+3
+00:00:11.000 --> 00:00:16.000
+Rows with the same key must land in the same reduce task.
+
+4
+00:00:16.000 --> 00:00:22.000
+Every row crosses the network: an all-to-all exchange.
+
+5
+00:00:22.000 --> 00:00:27.000
+The reduce side receives, sorts and merges its rows.
+
+6
+00:00:27.000 --> 00:00:33.000
+Shuffle cost: network transfer, disk spill, serialization.
+
+7
+00:00:33.000 --> 00:00:39.000
+Pre-aggregate and tune partitions to keep the shuffle small.
+
+8
+00:00:39.000 --> 00:00:46.000
+Wide transformations like groupBy and join pay this cost.

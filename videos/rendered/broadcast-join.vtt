@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+A broadcast join avoids shuffling the big table.
+
+2
+00:00:05.000 --> 00:00:10.000
+The big table is already split into partitions.
+
+3
+00:00:10.000 --> 00:00:17.000
+The small table is copied to every executor.
+
+4
+00:00:17.000 --> 00:00:24.000
+Each executor joins its partition locally.
+
+5
+00:00:24.000 --> 00:00:31.000
+No rows move between executors: no shuffle.
+
+6
+00:00:31.000 --> 00:00:38.000
+Broadcasting trades a tiny copy for a big shuffle.
+
+7
+00:00:38.000 --> 00:00:44.000
+Use it when the small side fits in executor memory.

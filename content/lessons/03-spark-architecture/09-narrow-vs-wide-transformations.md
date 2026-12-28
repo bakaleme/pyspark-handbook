@@ -4,6 +4,17 @@ summary: Know which operations keep data in place and which force a shuffle acro
 minutes: 13
 level: Beginner
 tags: [spark, transformations, shuffle, performance]
+video: narrow-vs-wide
+videoCaption: "Start with four partitions. Each row lives i…"
+chapters:
+  - { time: 0, label: "Start with four partitions. Each row lives i…" }
+  - { time: 5, label: "Narrow" }
+  - { time: 11, label: "No row crosses the network. Everything stays…" }
+  - { time: 16, label: "Wide" }
+  - { time: 22, label: "Spark writes each row to a new partition by…" }
+  - { time: 28, label: "All rows with key A land in one partition, k…" }
+  - { time: 33, label: "That network trip is a stage boundary, and t…" }
+  - { time: 38, label: "Narrow stays put. Wide moves data. Both are…" }
 ---
 
 ## What is it?

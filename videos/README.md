@@ -32,6 +32,11 @@ ffprobe -v error -show_entries stream=codec_type,width,height,nb_frames,duration
 
 Copy the final MP4 to `../rendered/<slug>.mp4`.
 
+After adding or editing a video, run `python3 scripts/sync_video_chapters.py`: it updates
+the lesson's `video`, `videoCaption` and `chapters` frontmatter and writes the WebVTT
+caption sidecar `videos/rendered/<slug>.vtt` from the same caption table (the player
+embeds it as a `<track kind="captions">`).
+
 ## Hard-won API notes
 
 - `frame.seconds()` returns **f32**, not f64. Use f32 for all time math.

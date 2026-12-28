@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+A Spark application has one driver and many executors.
+
+2
+00:00:06.000 --> 00:00:12.000
+The driver builds the execution plan from your code.
+
+3
+00:00:12.000 --> 00:00:18.000
+A cluster manager gives the driver executors to work with.
+
+4
+00:00:18.000 --> 00:00:25.000
+The driver splits the plan into tasks and sends them out.
+
+5
+00:00:25.000 --> 00:00:32.000
+Each executor runs tasks on its own partitions, in parallel.
+
+6
+00:00:32.000 --> 00:00:38.000
+Executors can cache data in memory to avoid recomputation.
+
+7
+00:00:38.000 --> 00:00:45.000
+When you call an action, results travel back to the driver.

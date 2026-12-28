@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+One dataset is too big for one machine.
+
+2
+00:00:05.000 --> 00:00:12.000
+Spark splits it into partitions.
+
+3
+00:00:12.000 --> 00:00:18.500
+Each partition is a small, independent chunk.
+
+4
+00:00:18.500 --> 00:00:26.000
+Each partition is processed by one task.
+
+5
+00:00:26.000 --> 00:00:40.000
+Tasks run in parallel across cores and executors.
+
+6
+00:00:40.000 --> 00:00:48.000
+More partitions mean more parallelism.

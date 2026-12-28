@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+Two actions read the same DataFrame.
+
+2
+00:00:06.000 --> 00:00:12.000
+Without cache, the first action runs the whole pipeline.
+
+3
+00:00:12.000 --> 00:00:17.500
+The second action runs the whole pipeline again. Twice the work.
+
+4
+00:00:17.500 --> 00:00:22.000
+clean.cache() stores the first result in memory and on disk.
+
+5
+00:00:22.000 --> 00:00:27.000
+The next action reads the cache instead of scanning the source again.
+
+6
+00:00:27.000 --> 00:00:32.500
+cache() is persist(MEMORY_AND_DISK). persist() lets you choose the level.
+
+7
+00:00:32.500 --> 00:00:38.500
+Unpersist when the DataFrame is no longer needed to free memory.
+
+8
+00:00:38.500 --> 00:00:44.000
+Cache reused, expensive results — not one-off DataFrames.

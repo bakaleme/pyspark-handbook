@@ -128,6 +128,42 @@ function refresh(state) {
   document.querySelectorAll('[data-bookmark-count]').forEach((el) => {
     el.textContent = String(bookmarkCount);
   });
+
+  // Stage progress: one bar/count per stage on the home, path, review and
+  // sidebar views. Stages come from window.COURSE.stages.
+  const stages = course?.stages || [];
+  const stageStats = new Map();
+  for (const stage of stages) {
+    const stageLessons = (course.modules || [])
+      .filter((module) => (stage.moduleIds || []).includes(module.id))
+      .flatMap((module) => module.lessons || []);
+    const doneInStage = stageLessons.filter((lesson) => Boolean(state.completed[lesson.key])).length;
+    stageStats.set(stage.id, { done: doneInStage, total: stageLessons.length });
+  }
+  document.querySelectorAll('[data-stage-bar]').forEach((el) => {
+    const stat = stageStats.get(Number(el.dataset.stageBar));
+    if (!stat) return;
+    const pct = stat.total ? Math.round((stat.done / stat.total) * 100) : 0;
+    el.style.transform = `scaleX(${pct / 100})`;
+    el.parentElement?.setAttribute('aria-label', `${stat.done} of ${stat.total} lessons done`);
+  });
+  document.querySelectorAll('[data-stage-count]').forEach((el) => {
+    const stat = stageStats.get(Number(el.dataset.stageCount));
+    if (stat) el.textContent = `${stat.done}/${stat.total}`;
+  });
+  document.querySelectorAll('[data-stage-progress-text]').forEach((el) => {
+    const stat = stageStats.get(Number(el.dataset.stageProgressText));
+    if (stat) el.textContent = `${stat.done} of ${stat.total} done`;
+  });
+  document.querySelectorAll('[data-stage-card]').forEach((card) => {
+    const stat = stageStats.get(Number(card.dataset.stageCard));
+    card.classList.toggle('is-stage-complete', Boolean(stat && stat.total && stat.done === stat.total));
+    card.classList.toggle('is-stage-started', Boolean(stat && stat.done > 0));
+  });
+  document.querySelectorAll('[data-nav-progress]').forEach((el) => {
+    el.style.transform = `scaleX(${pct / 100})`;
+  });
+
   renderBookmarkList(state);
 }
 
@@ -201,6 +237,10 @@ export function initProgress() {
       });
       refresh(state);
       toast(state.completed[key] ? 'Lesson marked complete' : 'Lesson marked incomplete');
+      // "Mark complete & continue →" moves to the next lesson once marked.
+      if (state.completed[key] && completeButton.dataset.continueHref) {
+        window.location.href = completeButton.dataset.continueHref;
+      }
       return;
     }
 

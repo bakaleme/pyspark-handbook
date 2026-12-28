@@ -4,6 +4,18 @@ summary: Process unbounded data with the same DataFrame API, a sink, and a check
 minutes: 18
 level: Advanced
 tags: [spark, advanced, streaming, structured-streaming, kafka, checkpoint]
+video: structured-streaming
+videoCaption: "A stream is an endless table of new rows arr…"
+chapters:
+  - { time: 0, label: "A stream is an endless table of new rows arr…" }
+  - { time: 4, label: "Structured Streaming runs it as small, repea…" }
+  - { time: 9, label: "Each batch reads new rows, updates the resul…" }
+  - { time: 13, label: "The checkpoint records the offsets read and…" }
+  - { time: 17, label: "Now the worker crashes after reading batch 3…" }
+  - { time: 24, label: "On restart it reads the checkpoint and repla…" }
+  - { time: 29, label: "The retry commits once, so the result stays…" }
+  - { time: 33, label: "Replayable source + checkpoint + transaction…" }
+  - { time: 39, label: "Small batches, saved progress, exactly-once…" }
 ---
 
 ## What is it?

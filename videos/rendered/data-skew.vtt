@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.500
+A groupBy sends each key to one task.
+
+2
+00:00:04.500 --> 00:00:10.500
+One key holds most of the rows: that is skew.
+
+3
+00:00:10.500 --> 00:00:16.000
+Three tasks get small keys and finish fast.
+
+4
+00:00:16.000 --> 00:00:24.500
+The task with user_42 becomes the straggler.
+
+5
+00:00:24.500 --> 00:00:30.500
+Salting adds a random suffix to the hot key.
+
+6
+00:00:30.500 --> 00:00:36.500
+Now its rows are split across all four tasks.
+
+7
+00:00:36.500 --> 00:00:42.000
+Every task finishes at about the same time.
+
+8
+00:00:42.000 --> 00:00:48.000
+Skew: one partition does all the work. Salt it.

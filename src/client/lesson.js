@@ -1,5 +1,87 @@
-// Lesson behaviors: quizzes and the "on this page" scrollspy.
+// Lesson behaviors: quizzes, the lesson map scrollspy, reading progress and
+// the "teach it back" self-explanation box.
 import { readProgress, updateProgress } from './storage.js';
+
+const TEACH_BACK_KEY = 'pyspark-teachback-v1';
+
+function readTeachBack() {
+  try {
+    return JSON.parse(localStorage.getItem(TEACH_BACK_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTeachBack(map) {
+  try {
+    localStorage.setItem(TEACH_BACK_KEY, JSON.stringify(map));
+  } catch {
+    // Storage can be unavailable (private mode, quota). The box still works.
+  }
+}
+
+export function initTeachBack() {
+  const boxes = document.querySelectorAll('[data-teach-back]');
+  if (!boxes.length) return;
+  const notes = readTeachBack();
+  boxes.forEach((box) => {
+    const key = box.dataset.teachBack;
+    const input = box.querySelector('[data-teach-input]');
+    const status = box.querySelector('[data-teach-status]');
+    const clear = box.querySelector('[data-teach-clear]');
+    if (!input) return;
+    if (notes[key]) {
+      input.value = notes[key];
+      if (status) status.textContent = 'Saved in this browser ✓';
+    }
+    let timer = null;
+    input.addEventListener('input', () => {
+      if (status) status.textContent = 'Saving…';
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const current = readTeachBack();
+        if (input.value.trim()) current[key] = input.value;
+        else delete current[key];
+        writeTeachBack(current);
+        if (status) status.textContent = input.value.trim() ? 'Saved in this browser ✓' : 'Write your explanation without looking back.';
+      }, 300);
+    });
+    clear?.addEventListener('click', () => {
+      input.value = '';
+      const current = readTeachBack();
+      delete current[key];
+      writeTeachBack(current);
+      if (status) status.textContent = 'Cleared.';
+      input.focus();
+    });
+  });
+}
+
+export function initReadingProgress() {
+  const bar = document.querySelector('[data-reading-progress]');
+  const article = document.querySelector('[data-lesson]');
+  if (!bar || !article) return;
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const rect = article.getBoundingClientRect();
+    const total = rect.height - window.innerHeight;
+    const scrolled = Math.min(Math.max(-rect.top, 0), Math.max(total, 1));
+    const ratio = total > 0 ? scrolled / total : 0;
+    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, ratio))})`;
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        ticking = true;
+        window.requestAnimationFrame(update);
+      }
+    },
+    { passive: true },
+  );
+  update();
+}
 
 export function initQuizzes() {
   document.querySelectorAll('.quiz').forEach((quiz) => {
@@ -57,7 +139,7 @@ export function initQuizzes() {
         retry.addEventListener('click', () => {
           resetQuiz();
           // resetQuiz() removes this button (focus would be lost), so
-          // return focus to the now re-enabled first option.
+          // return focus to the now-re-enabled first option.
           options[0]?.focus();
         });
         feedback.append(verdict, document.createTextNode(explanation), retry);

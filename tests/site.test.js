@@ -246,7 +246,16 @@ describe('cookbook data', () => {
 
 describe('built site', () => {
   test('dist exists with core pages', () => {
-    for (const page of ['index.html', 'cookbook.html', 'glossary.html', 'cheat-sheet.html', 'bookmarks.html', '.nojekyll']) {
+    for (const page of [
+      'index.html',
+      'path.html',
+      'review.html',
+      'cookbook.html',
+      'glossary.html',
+      'cheat-sheet.html',
+      'bookmarks.html',
+      '.nojekyll',
+    ]) {
       assert.ok(fs.existsSync(path.join(DIST, page)), `missing ${page}`);
     }
   });
@@ -279,6 +288,10 @@ describe('built site', () => {
       cssVersion,
     );
     assert.equal(
+      version(index, /practice-data\.js\?v=([a-f0-9]{10})/, 'index.html practice-data.js'),
+      cssVersion,
+    );
+    assert.equal(
       version(lesson, /site\.css\?v=([a-f0-9]{10})/, 'lesson site.css'),
       cssVersion,
       'lesson page site.css version must match index.html',
@@ -294,6 +307,7 @@ describe('built site', () => {
       'assets/css/site.css',
       'assets/js/app.js',
       'assets/js/course-data.js',
+      'assets/js/practice-data.js',
       'assets/js/search-index.js',
     ]) {
       hash.update(fs.readFileSync(path.join(DIST, file), 'utf8'));
@@ -301,7 +315,7 @@ describe('built site', () => {
     assert.equal(
       cssVersion,
       hash.digest('hex').slice(0, 10),
-      'asset version must be the first 10 hex chars of sha256(css+app.js+course-data+search-index)',
+      'asset version must be the first 10 hex chars of sha256(css+app.js+course-data+practice-data+search-index)',
     );
   });
 
@@ -432,6 +446,174 @@ describe('built site', () => {
     };
     walk(lessonDir);
     assert.deepEqual(bad, []);
+  });
+});
+
+describe('learning path, lesson phases and review hub', () => {
+  const readDist = (file) => fs.readFileSync(path.join(DIST, file), 'utf8');
+
+  test('five stages cover all 13 modules exactly once', async () => {
+    const { stages } = await import('../content/curriculum.js');
+    assert.equal(stages.length, 5);
+    const covered = stages.flatMap((stage) => stage.modules);
+    assert.deepEqual([...covered].sort((a, b) => a - b), curriculum.map((module) => module.id));
+    assert.equal(new Set(covered).size, covered.length);
+    for (const stage of stages) {
+      assert.ok(stage.title && stage.description, `${stage.slug}: missing title/description`);
+      assert.ok(stage.outcomes.length >= 3, `${stage.slug}: needs at least 3 outcomes`);
+    }
+  });
+
+  test('practice-data.js holds every lesson quiz with a unique id and valid answer', () => {
+    const source = readDist('assets/js/practice-data.js');
+    const match = source.match(/window\.PRACTICE = (\{[\s\S]*\});?\s*$/);
+    assert.ok(match, 'practice-data.js does not assign window.PRACTICE');
+    const { quizzes } = JSON.parse(match[1]);
+    assert.equal(quizzes.length, 121);
+    assert.equal(new Set(quizzes.map((quiz) => quiz.id)).size, 121);
+    for (const quiz of quizzes) {
+      assert.ok(quiz.id.endsWith(`-q${quiz.id.split('-q').pop()}`), `${quiz.id}: unexpected id`);
+      assert.ok(quiz.question && quiz.explanation, `${quiz.id}: missing question/explanation`);
+      assert.ok(Array.isArray(quiz.options) && quiz.options.length >= 2, `${quiz.id}: options`);
+      assert.ok(Number.isInteger(quiz.answer) && quiz.answer >= 0 && quiz.answer < quiz.options.length);
+      assert.ok(quiz.stageSlug && quiz.moduleSlug && quiz.lessonKey && quiz.lessonTitle, `${quiz.id}: missing context`);
+      assert.ok(fs.existsSync(path.join(DIST, quiz.lessonUrl)), `${quiz.id}: lessonUrl does not exist`);
+    }
+  });
+
+  test('practice quiz ids match the data-quiz-id rendered in lesson pages', () => {
+    const source = readDist('assets/js/practice-data.js');
+    const { quizzes } = JSON.parse(source.match(/window\.PRACTICE = (\{[\s\S]*\});?\s*$/)[1]);
+    const mismatches = [];
+    for (const quiz of quizzes) {
+      const html = readDist(quiz.lessonUrl);
+      if (!html.includes(`data-quiz-id="${quiz.id}"`)) mismatches.push(quiz.id);
+    }
+    assert.deepEqual(mismatches, []);
+  });
+
+  test('every lesson page has four phase banners, a key idea and a lesson map', () => {
+    const lessons = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.html')) lessons.push(full);
+      }
+    };
+    walk(path.join(DIST, 'lessons'));
+    assert.equal(lessons.length, 121);
+    const bad = [];
+    for (const file of lessons) {
+      const html = fs.readFileSync(file, 'utf8');
+      const phases = (html.match(/class="phase-banner"/g) || []).length;
+      const mapGroups = (html.match(/class="map-group"/g) || []).length;
+      if (phases !== 4) bad.push(`${path.relative(DIST, file)}: ${phases} phases`);
+      if (mapGroups !== 4) bad.push(`${path.relative(DIST, file)}: ${mapGroups} map groups`);
+      if (!html.includes('class="lesson-keyidea"')) bad.push(`${path.relative(DIST, file)}: no key idea`);
+      if (!html.includes('data-teach-back=')) bad.push(`${path.relative(DIST, file)}: no teach-it-back`);
+      if (!html.includes('data-reading-progress')) bad.push(`${path.relative(DIST, file)}: no reading progress`);
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  test('home page presents the five stages and the learning loop', () => {
+    const html = readDist('index.html');
+    assert.equal((html.match(/class="stage-step"/g) || []).length, 5);
+    assert.ok(html.includes('class="hero-card"'), 'home: missing learning-loop card');
+    assert.ok(html.includes('class="method-grid"'), 'home: missing methods section');
+    for (const label of ['Foundations', 'How Spark works', 'Everyday PySpark', 'Real data at scale', 'Job ready']) {
+      assert.ok(html.includes(label), `home: missing stage "${label}"`);
+    }
+  });
+
+  test('path.html is the full course map with every lesson linked', () => {
+    const html = readDist('path.html');
+    assert.equal((html.match(/class="stage-step"/g) || []).length, 5);
+    assert.equal((html.match(/class="path-lesson"/g) || []).length, 121);
+    assert.ok(html.includes('id="stage-1"') && html.includes('id="stage-5"'));
+    assert.ok(html.includes('data-stage-progress-text="1"'));
+  });
+
+  test('review.html exposes the quiz runner hooks and scope selector', () => {
+    const html = readDist('review.html');
+    for (const hook of [
+      'data-review-app',
+      'data-review-scope',
+      'data-review-start',
+      'data-review-runner',
+      'data-review-options',
+      'data-review-results',
+      'data-review-missed-section',
+    ]) {
+      assert.ok(html.includes(hook), `review: missing ${hook}`);
+    }
+    assert.ok(html.includes('data-review-preset="stage-1"'));
+    assert.equal((html.match(/class="review-stage"/g) || []).length, 5);
+  });
+
+  test('sidebar groups modules under stage headings', () => {
+    const html = readDist('lessons/04-pyspark-fundamentals/select-filter-where.html');
+    assert.equal((html.match(/class="nav-stage([ "])/g) || []).length, 5);
+    assert.ok(html.includes('data-stage-count="1"'));
+    assert.ok(html.includes('data-stage-bar="1"'));
+    assert.ok(html.includes('nav-stage is-current'));
+  });
+});
+
+describe('videos and captions', () => {
+  const readDist = (file) => fs.readFileSync(path.join(DIST, file), 'utf8');
+
+  test('23 rendered videos are copied with WebVTT caption sidecars', () => {
+    const dir = path.join(DIST, 'assets', 'videos');
+    const mp4s = fs.readdirSync(dir).filter((file) => file.endsWith('.mp4'));
+    const vtts = fs.readdirSync(dir).filter((file) => file.endsWith('.vtt'));
+    assert.equal(mp4s.length, 23);
+    assert.equal(vtts.length, 23);
+    for (const file of vtts) {
+      const text = fs.readFileSync(path.join(dir, file), 'utf8');
+      assert.ok(text.startsWith('WEBVTT\n'), `${file}: missing WEBVTT header`);
+      assert.match(text, /\d\d:\d\d:\d\d\.\d\d\d --> \d\d:\d\d:\d\d\.\d\d\d/, `${file}: no cues`);
+    }
+  });
+
+  test('every lesson video embeds its caption track', () => {
+    const lessons = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.html')) lessons.push(full);
+      }
+    };
+    walk(path.join(DIST, 'lessons'));
+    let videoLessons = 0;
+    const problems = [];
+    for (const file of lessons) {
+      const html = fs.readFileSync(file, 'utf8');
+      if (!html.includes('class="lesson-video"')) continue;
+      videoLessons += 1;
+      if (!/<track kind="captions" src="[^"]+\.vtt" srclang="en" label="English captions">/.test(html)) {
+        problems.push(`${path.relative(DIST, file)}: missing caption track`);
+      }
+      if (!html.includes('data-chapters="[{')) problems.push(`${path.relative(DIST, file)}: missing chapters`);
+    }
+    assert.equal(videoLessons, 23);
+    assert.deepEqual(problems, []);
+  });
+
+  test('new animations are attached to lessons that had no video before', () => {
+    const pairs = [
+      ['lessons/03-spark-architecture/narrow-vs-wide-transformations.html', 'narrow-vs-wide'],
+      ['lessons/09-performance-optimization/cache-vs-persist.html', 'cache-vs-persist'],
+      ['lessons/09-performance-optimization/predicate-pushdown.html', 'predicate-pushdown'],
+      ['lessons/10-advanced-pyspark/structured-streaming.html', 'structured-streaming'],
+    ];
+    for (const [page, slug] of pairs) {
+      const html = readDist(page);
+      assert.ok(html.includes(`assets/videos/${slug}.mp4`), `${page}: missing ${slug}.mp4`);
+      assert.ok(html.includes(`assets/videos/${slug}.vtt`), `${page}: missing ${slug}.vtt`);
+    }
   });
 });
 

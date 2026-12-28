@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Raw data arrives from many places.
+
+2
+00:00:05.000 --> 00:00:12.000
+Extract: read CSV, JSON and API sources.
+
+3
+00:00:12.000 --> 00:00:19.000
+Transform: clean the rows first.
+
+4
+00:00:19.000 --> 00:00:26.000
+Join them with the customer table.
+
+5
+00:00:26.000 --> 00:00:33.000
+Aggregate to the shape the business needs.
+
+6
+00:00:33.000 --> 00:00:41.000
+Load: write the result as Parquet.
+
+7
+00:00:41.000 --> 00:00:48.000
+Extract, transform, load: a pipeline you can schedule.

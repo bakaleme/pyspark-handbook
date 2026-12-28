@@ -4,6 +4,17 @@ summary: Keep a reused DataFrame in memory or on disk, and know when caching hel
 minutes: 13
 level: Intermediate
 tags: [spark, performance, cache, persist, storage-levels]
+video: cache-vs-persist
+videoCaption: "Two actions read the same DataFrame"
+chapters:
+  - { time: 0, label: "Two actions read the same DataFrame" }
+  - { time: 6, label: "Without cache, the first action runs the who…" }
+  - { time: 12, label: "The second action runs the whole pipeline ag…" }
+  - { time: 17, label: "clean.cache() stores the first result in mem…" }
+  - { time: 22, label: "The next action reads the cache instead of s…" }
+  - { time: 27, label: "cache() is persist(MEMORY_AND_DISK). persist…" }
+  - { time: 32, label: "Unpersist when the DataFrame is no longer ne…" }
+  - { time: 38, label: "Cache reused, expensive results — not one-of…" }
 ---
 
 ## What is it?

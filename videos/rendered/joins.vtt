@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+A join combines rows from two tables on a key.
+
+2
+00:00:05.000 --> 00:00:15.000
+Inner join: keep only rows that match on both sides.
+
+3
+00:00:15.000 --> 00:00:25.000
+Left join: keep every left row, NULL when unmatched.
+
+4
+00:00:25.000 --> 00:00:35.000
+Right join: keep every right row, NULL when unmatched.
+
+5
+00:00:35.000 --> 00:00:44.000
+Full join: keep everything, matching where possible.
+
+6
+00:00:44.000 --> 00:00:46.000
+The join type decides which unmatched rows survive.

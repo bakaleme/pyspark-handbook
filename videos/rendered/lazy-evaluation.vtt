@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+Transformations only build a plan.
+
+2
+00:00:06.000 --> 00:00:12.000
+Nothing is read, nothing is computed yet.
+
+3
+00:00:12.000 --> 00:00:18.000
+Each step is added to the plan, waiting.
+
+4
+00:00:18.000 --> 00:00:24.000
+An action like show() asks for a result.
+
+5
+00:00:24.000 --> 00:00:32.000
+Now Spark runs the whole plan at once.
+
+6
+00:00:32.000 --> 00:00:40.000
+The result comes back after the job finishes.
+
+7
+00:00:40.000 --> 00:00:46.000
+No action, no work: that is lazy evaluation.

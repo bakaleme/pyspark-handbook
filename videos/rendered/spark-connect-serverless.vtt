@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.500
+Two ways to run PySpark: local JVM or remote Spark Connect.
+
+2
+00:00:05.500 --> 00:00:11.000
+Classic PySpark couples Python to a Driver JVM with Py4J.
+
+3
+00:00:11.000 --> 00:00:17.000
+That JVM is heavy, local, and version-coupled to Python.
+
+4
+00:00:17.000 --> 00:00:22.000
+Spark Connect keeps the client thin: no Driver JVM needed.
+
+5
+00:00:22.000 --> 00:00:27.000
+The client sends an unresolved plan over gRPC.
+
+6
+00:00:27.000 --> 00:00:31.000
+Catalyst optimizes it; executors run the tasks.
+
+7
+00:00:31.000 --> 00:00:36.000
+Arrow batches and operation IDs flow back to the client.
+
+8
+00:00:36.000 --> 00:00:41.000
+In Spark 4.3 the operation ID is REST-inspectable.
+
+9
+00:00:41.000 --> 00:00:46.000
+DataFrames and SQL run everywhere; RDDs stay classic-only.

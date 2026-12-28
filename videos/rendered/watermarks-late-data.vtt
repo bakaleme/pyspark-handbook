@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Structured Streaming groups events into time windows.
+
+2
+00:00:05.000 --> 00:00:10.500
+Each event lands in the window for its event time.
+
+3
+00:00:10.500 --> 00:00:16.500
+max_event_time advances as newer events arrive.
+
+4
+00:00:16.500 --> 00:00:21.500
+watermark = max event time minus 10 minutes: 10:02 to 10:08.
+
+5
+00:00:21.500 --> 00:00:25.000
+A late event at 10:09 is still at or after the watermark.
+
+6
+00:00:25.000 --> 00:00:28.500
+It crosses the gate and updates the 10:05-10:10 window.
+
+7
+00:00:28.500 --> 00:00:32.000
+An event at 10:01 is behind the watermark.
+
+8
+00:00:32.000 --> 00:00:37.500
+It is dropped, and the old window's state is evicted.
+
+9
+00:00:37.500 --> 00:00:42.500
+Only windows the watermark has not passed keep state.
+
+10
+00:00:42.500 --> 00:00:48.000
+Late, but not too late: that is the watermark's promise.

@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:04.500
+A stream is an endless table of new rows arriving over time.
+
+2
+00:00:04.500 --> 00:00:09.500
+Structured Streaming runs it as small, repeatable micro-batches.
+
+3
+00:00:09.500 --> 00:00:13.000
+Each batch reads new rows, updates the result and commits.
+
+4
+00:00:13.000 --> 00:00:17.500
+The checkpoint records the offsets read and the state of the job.
+
+5
+00:00:17.500 --> 00:00:24.000
+Now the worker crashes after reading batch 3, before committing.
+
+6
+00:00:24.000 --> 00:00:29.000
+On restart it reads the checkpoint and replays the same offsets.
+
+7
+00:00:29.000 --> 00:00:33.500
+The retry commits once, so the result stays exactly-once.
+
+8
+00:00:33.500 --> 00:00:39.500
+Replayable source + checkpoint + transactional sink = exactly-once.
+
+9
+00:00:39.500 --> 00:00:44.000
+Small batches, saved progress, exactly-once results.

@@ -37,6 +37,14 @@ documentation. Verify APIs and parameters. Never invent functions. Label pseudoc
   fails loudly on invalid quiz/exercise JSON. Keep those validations strict.
 - Client source is in `src/client/`; the build bundles it with `Bun.build` to
   `dist/assets/js/app.js`. Build-time library code is in `lib/`.
+- The learning design is documented in `docs/LEARNING-DESIGN.md` (evidence-based methods and
+  where each one lives in the product). The 13 modules are grouped into five stages in the
+  `stages` export of `content/curriculum.js`; `path.html` is the course map, `review.html`
+  is the Practice & review quiz runner, and `build.js` generates `dist/assets/js/practice-data.js`
+  from every lesson's `quiz` block. Lesson pages render four numbered phases (Understand →
+  See → Build → Make it stick), a "Key idea" callout, a "Teach it back" box and a lesson map.
+- Videos have burned-in captions and a WebVTT sidecar in `videos/rendered/<slug>.vtt`
+  (written by `scripts/sync_video_chapters.py`, embedded as `<track kind="captions">`).
 - Search, progress, bookmarks and theme are client-side; progress is saved in
   `localStorage` under `pyspark-progress-v1`. No login and no backend.
 - Videos are made with **fframes** (Rust, SVG scenes, ffmpeg). fframes is for video creation
@@ -79,7 +87,12 @@ disjoint files; integration and final verification stay with the main session.
 - PySpark API reference: https://spark.apache.org/docs/latest/api/python/
 - fframes: https://github.com/dmtrKovalenko/fframes and https://fframes.studio/
 
-## Curriculum (13 modules, in order)
+## Curriculum (13 modules in 5 stages)
+
+Stages: 1 Foundations (modules 1–2) · 2 How Spark works (module 3) · 3 Everyday PySpark
+(modules 4–6) · 4 Real data at scale (modules 7–10) · 5 Job ready (modules 11–13).
+
+Modules, in order:
 
 1. **Python Basics** — variables and data types; lists, tuples, dictionaries; functions and
    lambda; loops and conditions; list comprehensions; exception handling; iterators and

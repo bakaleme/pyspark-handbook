@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.500
+Six partitions with uneven row counts.
+
+2
+00:00:05.500 --> 00:00:13.500
+repartition(3) shuffles every row across the network.
+
+3
+00:00:13.500 --> 00:00:20.500
+All rows are redistributed, so the result is even.
+
+4
+00:00:20.500 --> 00:00:28.000
+coalesce(3) merges neighbouring partitions instead.
+
+5
+00:00:28.000 --> 00:00:35.500
+Rows move only locally: no shuffle, no network.
+
+6
+00:00:35.500 --> 00:00:42.000
+Same 3 partitions, but the sizes stay uneven.
+
+7
+00:00:42.000 --> 00:00:48.000
+repartition: even and expensive. coalesce: cheap and uneven.

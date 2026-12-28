@@ -4,6 +4,17 @@ summary: Let the data source apply your filters, so Spark reads less data from d
 minutes: 14
 level: Intermediate
 tags: [spark, performance, predicate-pushdown, parquet, filters]
+video: predicate-pushdown
+videoCaption: "A query asks for one day of sales, stored ac…"
+chapters:
+  - { time: 0, label: "A query asks for one day of sales, stored ac…" }
+  - { time: 6, label: "Without pushdown, Spark opens every file and…" }
+  - { time: 12, label: "Predicate pushdown moves the filter down int…" }
+  - { time: 18, label: "Delta keeps min and max values for every col…" }
+  - { time: 25, label: "Files whose range cannot match are skipped w…" }
+  - { time: 31, label: "Only file 6 can contain day 09, so only file…" }
+  - { time: 36, label: "The same idea on partitioned tables is calle…" }
+  - { time: 40, label: "Push filters down. Prune files. Read less data" }
 ---
 
 ## What is it?

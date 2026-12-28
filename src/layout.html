@@ -47,8 +47,12 @@
       <kbd>Ctrl K</kbd>
     </button>
     <div class="topbar-actions">
-      <a class="top-link" href="{{PREFIX}}cookbook.html">Cookbook</a>
-      <a class="top-link" href="{{PREFIX}}cheat-sheet.html">Cheat sheet</a>
+      <nav class="top-nav" aria-label="Primary">
+        <a class="top-link" href="{{PREFIX}}path.html">Path</a>
+        <a class="top-link" href="{{PREFIX}}review.html">Practice</a>
+        <a class="top-link" href="{{PREFIX}}cookbook.html">Cookbook</a>
+        <a class="top-link" href="{{PREFIX}}cheat-sheet.html">Reference</a>
+      </nav>
       <button class="icon-btn rail-toggle" type="button" title="Toggle on-this-page panel" aria-label="Close on-this-page panel" aria-expanded="true" aria-controls="on-this-page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14.5 4h4.5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4.5Z" fill="currentColor" stroke="none"/></svg>
       </button>
@@ -76,6 +80,8 @@
   <footer class="site-footer">
     <span>PySpark Handbook · Apache Spark 4.3.0 & Databricks Free Edition</span>
     <nav aria-label="Footer">
+      <a href="{{PREFIX}}path.html">Learning path</a>
+      <a href="{{PREFIX}}review.html">Practice</a>
       <a href="{{PREFIX}}cookbook.html">Cookbook</a>
       <a href="{{PREFIX}}cheat-sheet.html">Cheat sheet</a>
       <a href="{{PREFIX}}glossary.html">Glossary</a>
@@ -108,6 +114,7 @@
 
   <script>window.SITE_ROOT = "{{PREFIX}}";</script>
   <script src="{{PREFIX}}assets/js/course-data.js?v={{ASSET_VERSION}}"></script>
+  <script src="{{PREFIX}}assets/js/practice-data.js?v={{ASSET_VERSION}}"></script>
   <script src="{{PREFIX}}assets/js/search-index.js?v={{ASSET_VERSION}}"></script>
   <script type="module" src="{{PREFIX}}assets/js/app.js?v={{ASSET_VERSION}}"></script>
 </body>

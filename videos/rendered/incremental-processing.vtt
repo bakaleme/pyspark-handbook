@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+A source table keeps growing every minute.
+
+2
+00:00:05.000 --> 00:00:10.000
+The watermark remembers what was already processed.
+
+3
+00:00:10.000 --> 00:00:19.000
+Only rows newer than the watermark flow through.
+
+4
+00:00:19.000 --> 00:00:25.000
+New rows are appended to the existing output.
+
+5
+00:00:25.000 --> 00:00:31.000
+The watermark advances as the output is written.
+
+6
+00:00:31.000 --> 00:00:38.500
+Everything before it is skipped next time.
+
+7
+00:00:38.500 --> 00:00:48.000
+Incremental: process only what changed.

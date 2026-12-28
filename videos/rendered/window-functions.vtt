@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.500
+Window functions compute over a group of rows.
+
+2
+00:00:03.500 --> 00:00:09.500
+PARTITION BY splits the rows into independent groups.
+
+3
+00:00:09.500 --> 00:00:15.500
+ORDER BY sorts the rows inside each partition.
+
+4
+00:00:15.500 --> 00:00:22.500
+row_number() numbers rows in each partition.
+
+5
+00:00:22.500 --> 00:00:29.500
+rank() shares a number on ties, then skips.
+
+6
+00:00:29.500 --> 00:00:36.500
+lag() reads the previous row's value.
+
+7
+00:00:36.500 --> 00:00:42.500
+No rows collapse: every input row stays.
+
+8
+00:00:42.500 --> 00:00:46.000
+The window sees many rows; the output keeps them all.

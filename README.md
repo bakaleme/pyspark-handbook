@@ -8,15 +8,35 @@ A free, static-site course that takes you from zero Spark knowledge to job-ready
 
 | Area | Details |
 | --- | --- |
+| Learning path | **5 stages** group the 13 modules into a guided journey, each with clear outcomes — see `path.html` |
 | Curriculum | 13 modules, 121 lessons — in learning order, each with a quiz and a coding exercise |
+| Lesson loop | Every lesson follows **Understand → See → Build → Make it stick**, with a key-idea callout and a “Teach it back” self-explanation box |
 | Cookbook | 199 Spark-4.3-executed examples across Categories A–N, searchable and filterable by category and difficulty |
-| Videos | 19 custom animated fframes videos, with chapter scrubbing and Mediabunny thumbnails |
+| Videos | 23 custom animated fframes videos, with burned-in captions, WebVTT caption tracks, chapter scrubbing and Mediabunny thumbnails |
 | Glossary | 69 terms, explained in plain English |
 | Cheat sheet | 1 page with the functions and patterns you reach for most |
 | Projects | 6 end-to-end projects, from CSV-to-Parquet ETL to a production-style ETL pipeline |
+| Practice & review | `review.html` — a shuffled, interleaved quiz of all 121 questions with instant feedback, explanations and “review these next” |
 | Features | Client-side search, progress, bookmarks, quizzes, and dark & light themes — no backend, no login |
 
+## Learning design
+
+The site is built on evidence-based teaching methods — retrieval practice, spaced
+practice, interleaving, worked examples, dual coding and cognitive-load-aware
+chunking. See [`docs/LEARNING-DESIGN.md`](docs/LEARNING-DESIGN.md) for the research
+summary and exactly where each method shows up.
+
 ## Curriculum
+
+The 13 modules are grouped into five stages (the learning path):
+
+1. **Foundations** — Python Basics, Data Engineering Basics
+2. **How Spark works** — Spark Architecture
+3. **Everyday PySpark** — PySpark Fundamentals, DataFrame Operations, Joins and Aggregations
+4. **Real data at scale** — Window Functions, Reading and Writing Data, Performance Optimization, Advanced PySpark
+5. **Job ready** — Production Data Engineering, Interview Preparation, Real-World Projects
+
+The modules in order:
 
 1. Python Basics
 2. Data Engineering Basics

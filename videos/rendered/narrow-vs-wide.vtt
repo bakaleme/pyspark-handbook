@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.500
+Start with four partitions. Each row lives in exactly one of them.
+
+2
+00:00:05.500 --> 00:00:11.000
+Narrow: filter, select and withColumn work inside each partition.
+
+3
+00:00:11.000 --> 00:00:16.500
+No row crosses the network. Everything stays in one stage.
+
+4
+00:00:16.500 --> 00:00:22.000
+Wide: groupBy and joins need rows with the same key together.
+
+5
+00:00:22.000 --> 00:00:28.500
+Spark writes each row to a new partition by its key: a shuffle.
+
+6
+00:00:28.500 --> 00:00:33.500
+All rows with key A land in one partition, key B in another.
+
+7
+00:00:33.500 --> 00:00:38.500
+That network trip is a stage boundary, and the expensive part.
+
+8
+00:00:38.500 --> 00:00:44.000
+Narrow stays put. Wide moves data. Both are normal — know the cost.

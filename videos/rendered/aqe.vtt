@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+The plan is built before any data is read.
+
+2
+00:00:05.000 --> 00:00:12.000
+AQE collects real statistics while the job runs.
+
+3
+00:00:12.000 --> 00:00:22.000
+48 million rows on one side, 190 on the other.
+
+4
+00:00:22.000 --> 00:00:29.000
+The tiny side is broadcast to every task.
+
+5
+00:00:29.000 --> 00:00:33.800
+No shuffle of the big table: each task joins locally.
+
+6
+00:00:33.800 --> 00:00:39.000
+Small shuffle partitions get coalesced too.
+
+7
+00:00:39.000 --> 00:00:43.000
+Fewer, bigger partitions mean fewer tasks.
+
+8
+00:00:43.000 --> 00:00:48.000
+AQE re-plans the query at runtime, using facts.

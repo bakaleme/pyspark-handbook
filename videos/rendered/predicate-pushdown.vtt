@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:06.000
+A query asks for one day of sales, stored across six files.
+
+2
+00:00:06.000 --> 00:00:12.000
+Without pushdown, Spark opens every file and reads every row.
+
+3
+00:00:12.000 --> 00:00:18.500
+Predicate pushdown moves the filter down into the file scan.
+
+4
+00:00:18.500 --> 00:00:25.000
+Delta keeps min and max values for every column in every file.
+
+5
+00:00:25.000 --> 00:00:31.000
+Files whose range cannot match are skipped without reading them.
+
+6
+00:00:31.000 --> 00:00:36.500
+Only file 6 can contain day 09, so only file 6 is read.
+
+7
+00:00:36.500 --> 00:00:40.000
+The same idea on partitioned tables is called partition pruning.
+
+8
+00:00:40.000 --> 00:00:44.000
+Push filters down. Prune files. Read less data.

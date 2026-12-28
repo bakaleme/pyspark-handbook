@@ -22,6 +22,10 @@ LESSON_VIDEOS = {
     "03-spark-architecture/07-lazy-evaluation.md": "lazy-evaluation",
     "03-spark-architecture/05-partitions.md": "partitions",
     "03-spark-architecture/10-shuffle.md": "shuffle",
+    "03-spark-architecture/09-narrow-vs-wide-transformations.md": "narrow-vs-wide",
+    "09-performance-optimization/04-cache-vs-persist.md": "cache-vs-persist",
+    "09-performance-optimization/05-predicate-pushdown.md": "predicate-pushdown",
+    "10-advanced-pyspark/04-structured-streaming.md": "structured-streaming",
     "06-joins-and-aggregations/03-inner-left-right-full-joins.md": "joins",
     "07-window-functions/01-window-partitionby.md": "window-functions",
     "08-reading-and-writing-data/01-csv-json-parquet-orc.md": "row-vs-columnar-delta",
@@ -38,7 +42,8 @@ LESSON_VIDEOS = {
 }
 
 
-def chapters_for(slug: str) -> list[tuple[float, str]]:
+def captions_for(slug: str) -> list[tuple[float, str]]:
+    """Full caption text and start time for every caption in a video."""
     source = ROOT / "videos" / slug / "src" / "lib.rs"
     if not source.exists():
         return []
@@ -48,13 +53,56 @@ def chapters_for(slug: str) -> list[tuple[float, str]]:
     block = re.search(r"(?:fn caption_at\b|const CAPTIONS\b)[\s\S]*?\]\s*;", text)
     target = block.group(0) if block else text
     found = re.findall(r'\(\s*(\d+(?:\.\d+)?)\s*,\s*"([^"]+)"', target)
+    return [(float(seconds), caption) for seconds, caption in found]
+
+
+def chapters_for(slug: str) -> list[tuple[float, str]]:
     chapters = []
-    for seconds, caption in found:
+    for seconds, caption in captions_for(slug):
         label = caption.rstrip(".").split(": ")[0]
         if len(label) > 46:
             label = label[:44].rstrip() + "…"
-        chapters.append((float(seconds), label))
+        chapters.append((seconds, label))
     return chapters
+
+
+def duration_for(slug: str) -> float:
+    source = ROOT / "videos" / slug / "src" / "lib.rs"
+    if source.exists():
+        match = re.search(r"const DURATION: f32 = (\d+(?:\.\d+)?);", source.read_text())
+        if match:
+            return float(match.group(1))
+    return 45.0
+
+
+def vtt_timestamp(seconds: float) -> str:
+    millis = int(round(seconds * 1000))
+    hours, millis = divmod(millis, 3_600_000)
+    minutes, millis = divmod(millis, 60_000)
+    secs, millis = divmod(millis, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}.{millis:03d}"
+
+
+def write_vtt(slug: str) -> bool:
+    """Write a WebVTT sidecar for the <track> element in the lesson player.
+
+    The same captions are burned into the video for muted / autoplay viewing;
+    the sidecar gives browsers and screen readers a real caption track.
+    """
+    captions = captions_for(slug)
+    if not captions:
+        return False
+    duration = duration_for(slug)
+    lines = ["WEBVTT", ""]
+    for index, (start, text) in enumerate(captions):
+        end = captions[index + 1][0] if index + 1 < len(captions) else duration
+        lines.append(str(index + 1))
+        lines.append(f"{vtt_timestamp(start)} --> {vtt_timestamp(end)}")
+        lines.append(text)
+        lines.append("")
+    target = ROOT / "videos" / "rendered" / f"{slug}.vtt"
+    target.write_text("\n".join(lines))
+    return True
 
 
 def main() -> None:
@@ -92,6 +140,18 @@ def main() -> None:
 
         path.write_text(text)
         updated.append(f"{slug} -> {lesson} ({len(chapters)} chapters)")
+
+    # WebVTT caption sidecars for every rendered video.
+    vtt_slugs = sorted(
+        {
+            slug
+            for slug in LESSON_VIDEOS.values()
+            if (ROOT / "videos" / "rendered" / f"{slug}.mp4").exists()
+        }
+    )
+    for slug in vtt_slugs:
+        if write_vtt(slug):
+            updated.append(f"{slug} -> videos/rendered/{slug}.vtt")
 
     print("\n".join(updated) or "nothing to update")
 

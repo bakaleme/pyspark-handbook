@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.000
+Your transformations build a plan, node by node.
+
+2
+00:00:05.000 --> 00:00:10.000
+Each node depends on the ones before it: a DAG.
+
+3
+00:00:10.000 --> 00:00:14.500
+The DAG is the full recipe for the result.
+
+4
+00:00:14.500 --> 00:00:20.000
+A groupBy must shuffle rows across the network.
+
+5
+00:00:20.000 --> 00:00:26.000
+Shuffles cut the DAG into stages.
+
+6
+00:00:26.000 --> 00:00:32.500
+Inside a stage, work pipelines without a shuffle.
+
+7
+00:00:32.500 --> 00:00:39.000
+Each stage runs as tasks, one per partition.
+
+8
+00:00:39.000 --> 00:00:46.000
+Stage 2 waits for the shuffle output of stage 1.
+
+9
+00:00:46.000 --> 00:00:50.000
+DAG · stages at shuffles · parallel tasks.
