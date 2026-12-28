@@ -43,7 +43,7 @@ export function initTeachBack() {
         if (input.value.trim()) current[key] = input.value;
         else delete current[key];
         writeTeachBack(current);
-        if (status) status.textContent = input.value.trim() ? 'Saved in this browser ✓' : 'Write your explanation without looking back.';
+        if (status) status.textContent = input.value.trim() ? 'Saved in this browser ✓' : 'Write it from memory.';
       }, 300);
     });
     clear?.addEventListener('click', () => {

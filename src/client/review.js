@@ -169,12 +169,12 @@ export function initReview() {
     const pct = Math.round((run.correct / total) * 100);
     const note =
       pct === 100
-        ? 'Perfect recall. Try a wider mix or a bigger quiz tomorrow to keep it fresh.'
+        ? 'All correct.'
         : pct >= 80
-          ? 'Strong recall. Retry the ones you missed now, then come back tomorrow.'
+          ? 'Nearly there. Retry the ones you missed.'
           : pct >= 50
-            ? 'Good effort. Read the explanations below, then retry the missed questions — recalling them again is what makes them stick.'
-            : 'This is a great set to review. Read each explanation, open the lesson if needed, then retry the missed questions.';
+            ? 'Read the explanations, then retry the missed questions.'
+            : 'Read each explanation, then retry the missed questions.';
 
     const card = make('div', 'review-result-card');
     card.append(make('p', 'eyebrow', 'Quiz complete'));

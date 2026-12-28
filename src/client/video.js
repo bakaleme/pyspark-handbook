@@ -19,9 +19,15 @@ async function createThumbnailReader(url) {
     duration,
     /** Returns a data URL for the frame nearest `seconds` (1s buckets). */
     async thumbnail(seconds) {
+      if (!Number.isFinite(seconds) || !Number.isFinite(duration)) return null;
       const bucket = Math.max(0, Math.min(duration - 0.05, Math.floor(seconds)));
       if (cache.has(bucket)) return cache.get(bucket);
-      const wrapped = await sink.getCanvas(bucket);
+      let wrapped;
+      try {
+        wrapped = await sink.getCanvas(bucket);
+      } catch {
+        return null;
+      }
       if (!wrapped) return null;
       const canvas = document.createElement('canvas');
       canvas.width = wrapped.canvas.width;
@@ -172,16 +178,36 @@ function initVideo(figure) {
   };
   scrub.addEventListener('click', seekTo);
 
-  // Thumbnails are loaded lazily on the first hover, so pages without
-  // interaction never pay the decoding cost.
+  // Mediabunny reads frames for the hover thumbnail and the poster. The
+  // reader is created lazily; the poster waits for idle time so it never
+  // competes with first paint or the lesson text.
   let readerPromise = null;
   let hoverTimer = null;
+  const getReader = () => {
+    if (!readerPromise) readerPromise = createThumbnailReader(source).catch(() => null);
+    return readerPromise;
+  };
+
+  const applyPoster = async () => {
+    try {
+      const reader = await getReader();
+      if (!reader || video.poster) return;
+      const seconds = Math.min(2, reader.duration * 0.1);
+      const url = await reader.thumbnail(seconds);
+      if (url) video.poster = url;
+    } catch {
+      // Poster is a progressive enhancement; the native video still works.
+    }
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(() => applyPoster(), { timeout: 2500 });
+  } else {
+    setTimeout(applyPoster, 600);
+  }
 
   scrub.addEventListener('pointerenter', () => {
     if (window.matchMedia('(hover: none)').matches) return;
-    if (!readerPromise) {
-      readerPromise = createThumbnailReader(source).catch(() => null);
-    }
+    getReader();
   });
 
   scrub.addEventListener('pointermove', (event) => {
@@ -189,16 +215,21 @@ function initVideo(figure) {
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     const duration = video.duration || 0;
     const seconds = ratio * duration;
+    if (!rect.width || !Number.isFinite(seconds)) return;
     thumb.hidden = false;
     thumb.style.left = `${ratio * 100}%`;
     thumbLabel.textContent = formatTime(seconds);
 
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(async () => {
-      const reader = await readerPromise;
-      if (!reader) return;
-      const url = await reader.thumbnail(seconds);
-      if (url) thumbImg.src = url;
+      try {
+        const reader = await getReader();
+        if (!reader) return;
+        const url = await reader.thumbnail(seconds);
+        if (url) thumbImg.src = url;
+      } catch {
+        // Preview thumbnails are optional; playback never depends on them.
+      }
     }, 60);
   });
 

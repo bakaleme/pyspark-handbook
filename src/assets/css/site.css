@@ -3847,13 +3847,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
   color: var(--ink);
 }
 
-.loop-list li div span {
-  display: block;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
 .hero-card-note {
   margin-top: 16px;
   padding-top: 14px;
@@ -4069,52 +4062,7 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
   transition: transform 280ms var(--ease-out);
 }
 
-/* ---------- Home: methods ---------- */
-.method-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px;
-}
-
-.method-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-  transition: border-color 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
-}
-
-.method-tag {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.method-card h3 {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink);
-}
-
-.method-card p {
-  margin: 0 0 6px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.method-card .text-link {
-  margin-top: auto;
-}
-
+/* ---------- Home: link rows under the path ---------- */
 .home-section .section-head .eyebrow {
   display: block;
   margin-bottom: 4px;
@@ -4742,12 +4690,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
     box-shadow: var(--shadow-md);
   }
 
-  .method-card:hover {
-    border-color: var(--accent-border);
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-  }
-
   .stage-module-links a:hover {
     border-color: var(--accent-border);
     background: var(--accent-soft);
@@ -4961,12 +4903,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
 
   .review-field select {
     font-size: 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .method-card:hover {
-    transform: none;
   }
 }
 

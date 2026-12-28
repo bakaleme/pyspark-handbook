@@ -521,7 +521,7 @@ describe('learning path, lesson phases and review hub', () => {
     const html = readDist('index.html');
     assert.equal((html.match(/class="stage-step"/g) || []).length, 5);
     assert.ok(html.includes('class="hero-card"'), 'home: missing learning-loop card');
-    assert.ok(html.includes('class="method-grid"'), 'home: missing methods section');
+    assert.ok(html.includes('class="link-rows"'), 'home: missing practice and reference links');
     for (const label of ['Foundations', 'How Spark works', 'Everyday PySpark', 'Real data at scale', 'Job ready']) {
       assert.ok(html.includes(label), `home: missing stage "${label}"`);
     }
