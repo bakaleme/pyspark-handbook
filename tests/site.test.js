@@ -262,6 +262,7 @@ describe('built site', () => {
       'index.html',
       'path.html',
       'review.html',
+      'exercises.html',
       'databricks.html',
       'cookbook.html',
       'glossary.html',
@@ -481,7 +482,7 @@ describe('learning path, lesson phases and review hub', () => {
     const source = readDist('assets/js/practice-data.js');
     const match = source.match(/window\.PRACTICE = (\{[\s\S]*\});?\s*$/);
     assert.ok(match, 'practice-data.js does not assign window.PRACTICE');
-    const { quizzes } = JSON.parse(match[1]);
+    const { quizzes, exercises } = JSON.parse(match[1]);
     assert.equal(quizzes.length, 121);
     assert.equal(new Set(quizzes.map((quiz) => quiz.id)).size, 121);
     for (const quiz of quizzes) {
@@ -491,6 +492,13 @@ describe('learning path, lesson phases and review hub', () => {
       assert.ok(Number.isInteger(quiz.answer) && quiz.answer >= 0 && quiz.answer < quiz.options.length);
       assert.ok(quiz.stageSlug && quiz.moduleSlug && quiz.lessonKey && quiz.lessonTitle, `${quiz.id}: missing context`);
       assert.ok(fs.existsSync(path.join(DIST, quiz.lessonUrl)), `${quiz.id}: lessonUrl does not exist`);
+    }
+    assert.equal(exercises.length, 121);
+    assert.equal(new Set(exercises.map((exercise) => exercise.id)).size, 121);
+    for (const exercise of exercises) {
+      assert.ok(exercise.title && exercise.prompt && exercise.starter && exercise.solution, `${exercise.id}: missing fields`);
+      assert.ok(exercise.stageId && exercise.stageSlug && exercise.lessonKey && exercise.lessonTitle, `${exercise.id}: missing context`);
+      assert.ok(fs.existsSync(path.join(DIST, exercise.lessonUrl)), `${exercise.id}: lessonUrl does not exist`);
     }
   });
 
@@ -524,7 +532,6 @@ describe('learning path, lesson phases and review hub', () => {
       if (phases !== 4) bad.push(`${path.relative(DIST, file)}: ${phases} phases`);
       if (mapGroups !== 4) bad.push(`${path.relative(DIST, file)}: ${mapGroups} map groups`);
       if (!html.includes('class="lesson-keyidea"')) bad.push(`${path.relative(DIST, file)}: no key idea`);
-      if (!html.includes('data-teach-back=')) bad.push(`${path.relative(DIST, file)}: no teach-it-back`);
       if (!html.includes('data-reading-progress')) bad.push(`${path.relative(DIST, file)}: no reading progress`);
     }
     assert.deepEqual(bad, []);
@@ -558,11 +565,40 @@ describe('learning path, lesson phases and review hub', () => {
       'data-review-options',
       'data-review-results',
       'data-review-missed-section',
+      'data-review-stat="answered"',
+      'data-review-stat="correct"',
+      'data-review-stat="review"',
+      'data-review-mastery-bar',
+      'data-quiz-progress="1"',
+      'data-quiz-bar="1"',
     ]) {
       assert.ok(html.includes(hook), `review: missing ${hook}`);
     }
     assert.ok(html.includes('data-review-preset="stage-1"'));
-    assert.equal((html.match(/class="review-stage"/g) || []).length, 5);
+    assert.ok(html.includes('review-keys'), 'review: missing keyboard hint');
+    assert.equal((html.match(/class="review-stage([ "])/g) || []).length, 5);
+  });
+
+  test('exercises.html lists all 121 coding exercises with starters and solutions', () => {
+    const html = readDist('exercises.html');
+    assert.equal((html.match(/class="ex-card"/g) || []).length, 121);
+    assert.equal((html.match(/class="ex-stage"/g) || []).length, 5);
+    assert.equal((html.match(/class="ex-solution"/g) || []).length, 121);
+    assert.ok(html.includes('data-ex-stage="1"') && html.includes('data-ex-stage="5"'));
+    assert.equal((html.match(/data-ex-filter=/g) || []).length, 6);
+    assert.ok(html.includes('href="lessons/'), 'exercise cards should link to their lesson');
+    assert.ok(fs.readFileSync(path.join(DIST, 'assets/js/app.js'), 'utf8').includes('ex-filter'));
+  });
+
+  test('navigation and search expose the exercises page', () => {
+    const home = readDist('index.html');
+    assert.ok(home.includes('href="exercises.html"'), 'home missing exercises link');
+    assert.ok(home.includes('>Exercises<'), 'sidebar missing exercises link');
+    const review = readDist('review.html');
+    assert.ok(review.includes('href="exercises.html"'), 'review page missing exercises link');
+    const source = readDist('assets/js/search-index.js');
+    const entries = JSON.parse(source.match(/window\.SEARCH_INDEX = (\[[\s\S]*\]);?\s*$/)[1]);
+    assert.ok(entries.some((item) => item.url === 'exercises.html' && item.kind === 'page'));
   });
 
   test('lesson videos sit inside the "See how it works" phase', () => {

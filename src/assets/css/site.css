@@ -3713,65 +3713,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
   color: var(--accent);
 }
 
-/* ---------- Teach it back ---------- */
-.teach-back {
-  margin: 0 0 22px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-}
-
-.teach-back-head .eyebrow {
-  display: block;
-}
-
-.teach-back-head h2 {
-  margin: 6px 0 6px;
-  font-size: 1.22rem;
-}
-
-.teach-back-head p {
-  margin-bottom: 12px;
-  max-width: 62ch;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.teach-input {
-  width: 100%;
-  min-height: 86px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
-  line-height: 1.55;
-  resize: vertical;
-}
-
-.teach-input:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-  border-color: var(--accent);
-}
-
-.teach-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 10px;
-}
-
-.teach-status {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .complete-cta .eyebrow {
   display: block;
   margin-bottom: 2px;
@@ -4752,8 +4693,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
 .review-stage h3,
 .review-stage p,
 .lesson-keyidea p,
-.teach-back-head h2,
-.teach-back-head p,
 .phase-copy,
 .path-lesson span:last-child,
 .path-module-title h4,
@@ -4886,10 +4825,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
     font-size: 15px;
   }
 
-  .teach-back {
-    padding: 16px;
-  }
-
   .lesson-header h1 {
     font-size: 1.9rem;
   }
@@ -4912,7 +4847,6 @@ body[data-page="path"] .top-nav a[href$="path.html"] {
 }
 
 @media print {
-  .teach-back,
   .reading-progress,
   .review-app {
     display: none !important;
@@ -5099,5 +5033,255 @@ body[data-page^="databricks-"] .top-nav a[href$="databricks.html"] {
   .nav-guide-list {
     margin-left: 8px;
     padding-left: 8px;
+  }
+}
+
+/* ---------- Practice: stats, quiz mastery and keyboard hints ---------- */
+.review-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 34px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.review-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.review-stat-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.review-stat-bar {
+  flex: 1 1 220px;
+  gap: 8px;
+}
+
+.review-stat-bar .review-progress {
+  flex: none;
+  width: 100%;
+  height: 6px;
+}
+
+.review-stage-progress {
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-stage-bar {
+  flex: none;
+  height: 6px;
+  margin: 0 0 12px;
+}
+
+.review-stage-progress + .review-stage-bar {
+  margin-top: 0;
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.review-keys {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .review-keys {
+    display: none;
+  }
+}
+
+/* ---------- Coding exercises page ---------- */
+.page-exercises .content {
+  padding-top: 56px;
+  max-width: 1000px;
+}
+
+.ex-header {
+  max-width: 860px;
+}
+
+.ex-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.ex-stage {
+  margin-bottom: 42px;
+}
+
+.ex-stage[hidden] {
+  display: none;
+}
+
+.ex-stage .section-head {
+  margin-bottom: 14px;
+}
+
+.ex-stage .section-head h2 {
+  font-size: 1.45rem;
+}
+
+.ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ex-card {
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-sm);
+}
+
+.ex-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.ex-num {
+  flex: none;
+  padding-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.ex-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.ex-titles h3 {
+  margin: 0 0 2px;
+  font-size: 1.16rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ex-source {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ex-source a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ex-prompt {
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.ex-label {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ex-card .code-block {
+  margin: 0;
+}
+
+.ex-solution {
+  margin-top: 12px;
+}
+
+.ex-solution summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  transition: border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.ex-solution summary::-webkit-details-marker {
+  display: none;
+}
+
+.ex-solution[open] summary {
+  margin-bottom: 10px;
+}
+
+.ex-note {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ex-solution summary:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .ex-source a:hover {
+    color: var(--ink);
+  }
+}
+
+@media (max-width: 640px) {
+  .page-exercises .content {
+    padding-top: 30px;
+  }
+
+  .ex-card {
+    padding: 16px;
+  }
+
+  .ex-stage .section-head h2 {
+    font-size: 1.25rem;
   }
 }

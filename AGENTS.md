@@ -42,7 +42,7 @@ documentation. Verify APIs and parameters. Never invent functions. Label pseudoc
   `stages` export of `content/curriculum.js`; `path.html` is the course map, `review.html`
   is the Practice & review quiz runner, and `build.js` generates `dist/assets/js/practice-data.js`
   from every lesson's `quiz` block. Lesson pages render four numbered phases (Understand →
-  See → Build → Make it stick), an Overview callout, a "Teach it back" box and a lesson map.
+  See → Build → Make it stick), an Overview callout and a lesson map.
 - Videos have burned-in captions and a WebVTT sidecar in `videos/rendered/<slug>.vtt`
   (written by `scripts/sync_video_chapters.py`, embedded as `<track kind="captions">`).
 - Search, progress, bookmarks and theme are client-side; progress is saved in

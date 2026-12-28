@@ -148,6 +148,7 @@ export function initReview() {
         at: new Date().toISOString(),
       };
     });
+    renderStats();
 
     feedbackBox.hidden = false;
     feedbackBox.replaceChildren();
@@ -231,7 +232,38 @@ export function initReview() {
     results.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }
 
+  // Live practice stats: overall coverage and correct answers, plus one bar
+  // per stage in the "Practice by stage" cards.
+  function renderStats() {
+    const state = readProgress();
+    const answered = quizzes.filter((quiz) => Boolean(state.quizzes[quiz.id]));
+    const correct = answered.filter((quiz) => state.quizzes[quiz.id].correct === true).length;
+    const review = answered.length - correct;
+    const setText = (selector, text) => {
+      const node = document.querySelector(selector);
+      if (node) node.textContent = text;
+    };
+    setText('[data-review-stat="answered"]', `${answered.length} / ${quizzes.length}`);
+    setText('[data-review-stat="correct"]', String(correct));
+    setText('[data-review-stat="review"]', String(review));
+    const masteryBar = document.querySelector('[data-review-mastery-bar]');
+    if (masteryBar) {
+      masteryBar.style.transform = `scaleX(${quizzes.length ? answered.length / quizzes.length : 0})`;
+    }
+    for (const label of document.querySelectorAll('[data-quiz-progress]')) {
+      const stageId = Number(label.dataset.quizProgress);
+      const stageQuizzes = quizzes.filter((quiz) => quiz.stageId === stageId);
+      const stageCorrect = stageQuizzes.filter((quiz) => state.quizzes[quiz.id]?.correct === true).length;
+      label.textContent = `${stageCorrect} of ${stageQuizzes.length} correct`;
+      const bar = document.querySelector(`[data-quiz-bar="${stageId}"]`);
+      if (bar) {
+        bar.style.transform = `scaleX(${stageQuizzes.length ? stageCorrect / stageQuizzes.length : 0})`;
+      }
+    }
+  }
+
   function renderMissed() {
+    renderStats();
     if (!missedSection || !missedBox) return;
     const state = readProgress();
     const missed = Object.entries(state.quizzes)
@@ -296,6 +328,29 @@ export function initReview() {
     });
   });
 
+  // Keyboard shortcuts while a quiz is running: 1-4 (or A-D) answers the
+  // current question, Enter / ArrowRight moves on once it is answered.
+  document.addEventListener('keydown', (event) => {
+    if (!run || runner.hidden || event.ctrlKey || event.metaKey || event.altKey) return;
+    const tag = event.target?.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (!run.answered) {
+      const key = event.key.toUpperCase();
+      let choice = -1;
+      if (/^[1-9]$/.test(key)) choice = Number(key) - 1;
+      else if (/^[A-H]$/.test(key)) choice = key.charCodeAt(0) - 65;
+      const optionCount = run.questions[run.index].options.length;
+      if (choice >= 0 && choice < optionCount) {
+        event.preventDefault();
+        answer(choice);
+      }
+    } else if (event.key === 'Enter' || event.key === 'ArrowRight') {
+      if (event.target === nextButton) return; // the focused button handles Enter itself
+      event.preventDefault();
+      nextButton.click();
+    }
+  });
+
   // Preselect the scope from ?scope=stage-3 or ?scope=module:...
   try {
     const params = new URLSearchParams(window.location.search);
@@ -307,5 +362,6 @@ export function initReview() {
     // ignore malformed query strings
   }
 
+  renderStats();
   renderMissed();
 }

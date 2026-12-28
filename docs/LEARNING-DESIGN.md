@@ -99,12 +99,6 @@ then abstract, then a fully worked example, then independent practice.
   instead of serving them in lesson order.
 - Missed questions are remembered locally and surfaced as "Review these next".
 
-### Elaboration: "Teach it back"
-
-At the end of every lesson there is a small prompt: *"Explain `<lesson>` in two
-sentences, as if a friend asked."* The answer is saved in the browser only. This
-is self-explanation / the Feynman technique, and it takes 60 seconds.
-
 ### Dual coding: visuals where the idea lives
 
 - 23 custom animated videos (each with burned-in captions and a WebVTT caption track)

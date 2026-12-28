@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { curriculum, stages, databricks, site } from './content/curriculum.js';
-import { createMarkdownRenderer, escapeHtml, parseFrontmatter, slugify } from './lib/markdown.js';
+import { createMarkdownRenderer, escapeHtml, parseFrontmatter, renderInline, slugify } from './lib/markdown.js';
 import { createComponents } from './lib/components.js';
 import { createCodeHighlighter } from './lib/highlight.js';
 
@@ -104,8 +104,9 @@ function plural(count, word) {
 // answers share one id in localStorage.
 const CUSTOM_BLOCKS = new Set(['output', 'quiz', 'exercise', 'diagram']);
 
-function extractLessonQuizzes(lesson) {
+function extractLessonBlocks(lesson) {
   const quizzes = [];
+  const exercises = [];
   const lines = lesson.body.split('\n');
   let index = 0;
   let inFence = false;
@@ -123,20 +124,31 @@ function extractLessonQuizzes(lesson) {
     if (line.trim() === '```') {
       inFence = false;
       if (!CUSTOM_BLOCKS.has(lang)) continue;
-      if (lang === 'quiz') {
-        let quiz = null;
+      if (lang === 'quiz' || lang === 'exercise') {
+        let data = null;
         try {
-          quiz = JSON.parse(buffer.join('\n'));
+          data = JSON.parse(buffer.join('\n'));
         } catch {
-          quiz = null; // the renderer reports invalid JSON with a clearer error
+          data = null; // the renderer reports invalid JSON with a clearer error
         }
-        if (quiz && quiz.question) {
+        if (data && lang === 'quiz' && data.question) {
           quizzes.push({
             id: `${lesson.key}-q${index}`,
-            question: quiz.question,
-            options: quiz.options || [],
-            answer: Number(quiz.answer),
-            explanation: quiz.explanation || '',
+            question: data.question,
+            options: data.options || [],
+            answer: Number(data.answer),
+            explanation: data.explanation || '',
+          });
+        }
+        if (data && lang === 'exercise' && data.solution) {
+          exercises.push({
+            id: `${lesson.key}-e${index}`,
+            title: data.title || '',
+            prompt: data.prompt || '',
+            starter: data.starter || '',
+            solution: data.solution,
+            explanation: data.explanation || '',
+            language: data.language || 'python',
           });
         }
       }
@@ -145,7 +157,7 @@ function extractLessonQuizzes(lesson) {
     }
     buffer.push(line);
   }
-  return quizzes;
+  return { quizzes, exercises };
 }
 
 function loadLessons() {
@@ -279,6 +291,7 @@ async function loadCookbook() {
 function renderNav(modules, currentUrl, prefix, counts = {}) {
   const cookbookCount = counts.cookbookCount || 0;
   const quizCount = counts.quizCount || 0;
+  const exerciseCount = counts.exerciseCount || 0;
   const total = allLessons(modules).length;
   const currentModule = modules.find((module) =>
     currentUrl.startsWith(`lessons/${module.slug}/`),
@@ -357,6 +370,7 @@ function renderNav(modules, currentUrl, prefix, counts = {}) {
     `<div class="nav-extra">`,
     `<a href="${escapeHtml(prefix)}path.html"><span>Course map</span><span class="nav-extra-meta">5 stages</span></a>`,
     `<a href="${escapeHtml(prefix)}review.html"><span>Practice &amp; review</span><span class="nav-extra-meta">${quizCount} questions</span></a>`,
+    `<a href="${escapeHtml(prefix)}exercises.html"><span>Exercises</span><span class="nav-extra-meta">${exerciseCount} tasks</span></a>`,
     `<a href="${escapeHtml(prefix)}cookbook.html"><span>Cookbook</span><span class="nav-extra-meta">${cookbookCount} examples</span></a>`,
     `<a href="${escapeHtml(prefix)}cheat-sheet.html"><span>Cheat sheet</span><span class="nav-extra-meta">1 page</span></a>`,
     `<a href="${escapeHtml(prefix)}glossary.html"><span>Glossary</span><span class="nav-extra-meta">A–Z</span></a>`,
@@ -540,20 +554,6 @@ function injectLessonPhases(html, videoHtml = '') {
   return out;
 }
 
-function renderTeachBack(lesson) {
-  return [
-    `<section class="teach-back" data-teach-back="${escapeHtml(lesson.key)}">`,
-    `<div class="teach-back-head">`,
-    `<span class="eyebrow">Teach it back</span>`,
-    `<h2>Explain “${escapeHtml(lesson.title)}” in your own words</h2>`,
-    `<p>Two or three sentences. No notes. Saved in this browser.</p>`,
-    `</div>`,
-    `<textarea class="teach-input" data-teach-input rows="3" placeholder="It is … Use it when …" aria-label="Explain this lesson in your own words"></textarea>`,
-    `<div class="teach-foot"><span class="teach-status" data-teach-status>Write it from memory.</span><button class="text-btn" type="button" data-teach-clear>Clear</button></div>`,
-    `</section>`,
-  ].join('');
-}
-
 function renderLesson(lesson, modules, nav, prefix, engine) {
   const toc = [];
   const body = injectLessonPhases(
@@ -588,7 +588,6 @@ function renderLesson(lesson, modules, nav, prefix, engine) {
     `</header>`,
     `<div class="lesson-body">${body}</div>`,
     `<footer class="lesson-footer">`,
-    renderTeachBack(lesson),
     `<div class="complete-cta">`,
     `<div><p class="eyebrow">Finished?</p><p class="complete-title"><strong>${next ? 'Next: ' + escapeHtml(next.title) : 'That is the last lesson.'}</strong></p></div>`,
     `<button class="btn btn-primary" type="button" data-mark-complete="${escapeHtml(lesson.key)}"${next ? ` data-continue-href="${escapeHtml(prefix + next.url)}"` : ''} data-label-done="Completed ✓" data-label-todo="${next ? 'Complete & continue →' : 'Complete lesson'}">${next ? 'Complete & continue →' : 'Complete lesson'}</button>`,
@@ -702,6 +701,7 @@ function renderHome(modules, nav, prefix, stats) {
     `<div class="section-head"><div><p class="eyebrow">More</p><h2>Practice and reference</h2></div></div>`,
     `<div class="link-rows">`,
     `<a class="link-row" href="${prefix}review.html"><span><strong>Practice &amp; review</strong><span>${stats.quizCount} practice questions, shuffled.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}exercises.html"><span><strong>Coding exercises</strong><span>${stats.exerciseCount} short tasks with starter code and solutions.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}databricks.html"><span><strong>Databricks guide</strong><span>100 interview questions with answers.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cookbook.html"><span><strong>Cookbook</strong><span>${stats.cookbookCount} runnable examples.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cheat-sheet.html"><span><strong>Cheat sheet</strong><span>Common functions on one page.</span></span><span>→</span></a>`,
@@ -828,10 +828,11 @@ function renderReview(modules, nav, prefix, stats) {
         .flatMap((module) => module.lessons)
         .reduce((n, lesson) => n + lesson.quizCount, 0);
       return [
-        `<article class="review-stage" data-stage-card="${stage.id}">`,
+        `<article class="review-stage">`,
         `<div class="stage-card-top"><span class="stage-card-label">Stage ${stage.id}</span><span class="stage-card-meta">${plural(stageQuizCount, 'question')}</span></div>`,
         `<h3>${escapeHtml(stage.title)}</h3>`,
-        `<div class="stage-bar" aria-hidden="true"><span data-stage-bar="${stage.id}"></span></div>`,
+        `<p class="review-stage-progress"><span data-quiz-progress="${stage.id}">0 of ${stageQuizCount} correct</span></p>`,
+        `<div class="review-progress review-stage-bar" aria-hidden="true"><span data-quiz-bar="${stage.id}"></span></div>`,
         `<div class="review-stage-actions">`,
         `<button class="btn btn-ghost btn-sm" type="button" data-review-preset="${escapeHtml(stage.slug)}">Quiz me</button>`,
         `<a class="text-link text-link-muted" href="${escapeHtml(prefix)}path.html#${escapeHtml(stage.slug)}">Open stage →</a>`,
@@ -846,6 +847,12 @@ function renderReview(modules, nav, prefix, stats) {
     `<h1>Practice &amp; review</h1>`,
     `<p class="page-lede">${stats.quizCount} questions from the lessons, shuffled. Answer from memory, then read the explanation.</p>`,
     `</header>`,
+    `<section class="review-stats" aria-label="Your practice progress">`,
+    `<div class="review-stat"><span class="review-stat-value" data-review-stat="answered">0 / ${stats.quizCount}</span><span class="review-stat-label">questions answered</span></div>`,
+    `<div class="review-stat"><span class="review-stat-value" data-review-stat="correct">0</span><span class="review-stat-label">correct</span></div>`,
+    `<div class="review-stat"><span class="review-stat-value" data-review-stat="review">0</span><span class="review-stat-label">to review</span></div>`,
+    `<div class="review-stat review-stat-bar"><div class="review-progress" aria-hidden="true"><span data-review-mastery-bar></span></div><span class="review-stat-label">coverage of all ${stats.quizCount} questions</span></div>`,
+    `</section>`,
     `<section class="review-app" data-review-app aria-label="Quiz runner">`,
     `<div class="review-launcher" data-review-launcher>`,
     `<div class="review-field">`,
@@ -875,7 +882,7 @@ function renderReview(modules, nav, prefix, stats) {
     `<p class="review-question" data-review-question></p>`,
     `<div class="review-options" data-review-options role="group" aria-label="Answer choices"></div>`,
     `<div class="review-feedback" data-review-feedback hidden aria-live="polite"></div>`,
-    `<div class="review-actions"><button class="btn btn-primary" type="button" data-review-next hidden>Next question →</button></div>`,
+    `<div class="review-actions"><button class="btn btn-primary" type="button" data-review-next hidden>Next question →</button><span class="review-keys" aria-hidden="true">Keys: 1–4 or A–D to answer · Enter for next</span></div>`,
     `</div>`,
     `<button class="text-btn" type="button" data-review-quit>Quit quiz</button>`,
     `</div>`,
@@ -892,6 +899,7 @@ function renderReview(modules, nav, prefix, stats) {
     `<section class="home-section">`,
     `<div class="section-head"><div><h2>More practice</h2></div></div>`,
     `<div class="link-rows">`,
+    `<a class="link-row" href="${prefix}exercises.html"><span><strong>Coding exercises</strong><span>${stats.exerciseCount} short tasks with starter code and solutions.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cookbook.html"><span><strong>Cookbook</strong><span>${stats.cookbookCount} runnable examples.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}${escapeHtml(modules.find((m) => m.id === 13)?.lessons[0]?.url || '#')}"><span><strong>Projects</strong><span>6 complete projects.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}${escapeHtml(modules.find((m) => m.id === 12)?.lessons[0]?.url || '#')}"><span><strong>Interview questions</strong><span>9 lessons.</span></span><span>→</span></a>`,
@@ -905,6 +913,78 @@ function renderReview(modules, nav, prefix, stats) {
     metaDescription: '121 PySpark questions, shuffled, with instant feedback and explanations.',
     bodyClass: 'page-review',
     pageId: 'review',
+    prefix,
+    nav,
+    content,
+  });
+}
+
+function renderExercises(modules, exercises, nav, prefix, engine) {
+  const chips = [
+    `<button type="button" class="chip chip-active" data-ex-filter="all" aria-pressed="true">All <span>${exercises.length}</span></button>`,
+    ...stages.map((stage) => {
+      const count = exercises.filter((item) => item.stageId === stage.id).length;
+      return `<button type="button" class="chip" data-ex-filter="${stage.id}" aria-pressed="false">Stage ${stage.id} · ${escapeHtml(stage.title)} <span>${count}</span></button>`;
+    }),
+  ].join('');
+
+  const sections = stages
+    .map((stage) => {
+      const items = exercises.filter((item) => item.stageId === stage.id);
+      if (!items.length) return '';
+      const cards = items
+        .map((item, index) =>
+          [
+            `<article class="ex-card" id="${escapeHtml(item.id.replace(/[^a-zA-Z0-9]+/g, '-'))}">`,
+            `<header class="ex-head">`,
+            `<span class="ex-num">${pad2(index + 1)}</span>`,
+            `<div class="ex-titles">`,
+            `<h3>${renderInline(item.title)}</h3>`,
+            `<p class="ex-source"><a href="${escapeHtml(prefix + item.lessonUrl)}">${escapeHtml(item.lessonTitle)}</a><span class="eyebrow-sep" aria-hidden="true">/</span>Module ${pad2(item.moduleId)} · ${escapeHtml(item.moduleTitle)}</p>`,
+            `</div>`,
+            `</header>`,
+            `<p class="ex-prompt">${renderInline(item.prompt)}</p>`,
+            `<span class="ex-label">Starter</span>`,
+            engine.components.codeBlock({ lang: item.language, code: item.starter, label: 'Starter code' }),
+            item.solution
+              ? [
+                  `<details class="ex-solution">`,
+                  `<summary>Show solution</summary>`,
+                  engine.components.codeBlock({ lang: item.language, code: item.solution, label: 'Solution' }),
+                  item.explanation ? `<p class="ex-note">${renderInline(item.explanation)}</p>` : '',
+                  `</details>`,
+                ].join('')
+              : '',
+            `</article>`,
+          ].join(''),
+        )
+        .join('\n');
+      return [
+        `<section class="ex-stage" data-ex-stage="${stage.id}" aria-labelledby="ex-stage-${stage.id}">`,
+        `<div class="section-head"><div><h2 id="ex-stage-${stage.id}">Stage ${stage.id} · ${escapeHtml(stage.title)}</h2></div><span class="stage-card-meta">${plural(items.length, 'exercise')}</span></div>`,
+        `<div class="ex-list">${cards}</div>`,
+        `</section>`,
+      ].join('\n');
+    })
+    .join('\n');
+
+  const content = [
+    `<header class="page-header ex-header">`,
+    `<p class="eyebrow">Practice</p>`,
+    `<h1>Coding exercises</h1>`,
+    `<p class="page-lede">${exercises.length} short tasks from the lessons. Write your attempt, then open the solution.</p>`,
+    `<div class="hero-actions"><a class="btn btn-ghost" href="${prefix}review.html">Quiz yourself →</a></div>`,
+    `</header>`,
+    `<div class="ex-filters filter-group" data-ex-filters role="group" aria-label="Filter exercises by stage">${chips}</div>`,
+    `${sections}`,
+  ].join('\n');
+
+  return renderLayout({
+    pageTitle: `Coding exercises · ${site.title}`,
+    metaDescription:
+      '121 short PySpark coding exercises with starter code, solutions and explanations, grouped by stage.',
+    bodyClass: 'page-exercises',
+    pageId: 'exercises',
     prefix,
     nav,
     content,
@@ -1255,6 +1335,13 @@ function buildSearchIndex(modules, cookbook, glossary, dbEntries = []) {
   }
   entries.push({
     kind: 'page',
+    title: 'Coding exercises',
+    context: 'Practice',
+    url: 'exercises.html',
+    text: 'Coding exercises: 121 short PySpark tasks with starter code, solutions and explanations, grouped by stage.',
+  });
+  entries.push({
+    kind: 'page',
     title: 'Course map',
     context: 'Course',
     url: 'path.html',
@@ -1286,27 +1373,28 @@ async function loadGlossary() {
   return import(pathToFileURL(file).href).then((mod) => mod.default || []);
 }
 
-function buildPracticeQuizzes(modules) {
+function buildPracticeData(modules) {
   const quizzes = [];
+  const exercises = [];
   for (const module of modules) {
     for (const lesson of module.lessons) {
-      for (const quiz of extractLessonQuizzes(lesson)) {
-        quizzes.push({
-          ...quiz,
-          stageId: lesson.stageId,
-          stageSlug: lesson.stageSlug,
-          stageTitle: lesson.stageTitle,
-          moduleId: lesson.moduleId,
-          moduleSlug: module.slug,
-          moduleTitle: module.title,
-          lessonKey: lesson.key,
-          lessonTitle: lesson.title,
-          lessonUrl: lesson.url,
-        });
-      }
+      const context = {
+        stageId: lesson.stageId,
+        stageSlug: lesson.stageSlug,
+        stageTitle: lesson.stageTitle,
+        moduleId: lesson.moduleId,
+        moduleSlug: module.slug,
+        moduleTitle: module.title,
+        lessonKey: lesson.key,
+        lessonTitle: lesson.title,
+        lessonUrl: lesson.url,
+      };
+      const blocks = extractLessonBlocks(lesson);
+      for (const quiz of blocks.quizzes) quizzes.push({ ...quiz, ...context });
+      for (const exercise of blocks.exercises) exercises.push({ ...exercise, ...context });
     }
   }
-  return quizzes;
+  return { quizzes, exercises };
 }
 
 async function build() {
@@ -1360,9 +1448,10 @@ async function build() {
   }
 
   const cookbookCount = cookbook.examples.length;
-  const quizzes = buildPracticeQuizzes(modules);
+  const { quizzes, exercises } = buildPracticeData(modules);
   const quizCount = quizzes.length;
-  const counts = { cookbookCount, quizCount };
+  const exerciseCount = exercises.length;
+  const counts = { cookbookCount, quizCount, exerciseCount };
 
   // Course data used by the client for navigation and progress.
   const courseData = {
@@ -1395,11 +1484,12 @@ async function build() {
     cookbookExamples: cookbook.examples.length,
     glossaryTerms: glossary.length,
     quizQuestions: quizCount,
+    exerciseTasks: exerciseCount,
   };
 
   // Generate the client data files before rendering any page, so their exact
   // contents can be hashed into ASSET_VERSION and written verbatim below.
-  const practiceDataJs = `window.PRACTICE = ${safeJson({ quizzes })};\n`;
+  const practiceDataJs = `window.PRACTICE = ${safeJson({ quizzes, exercises })};\n`;
   const courseDataJs = `window.COURSE = ${safeJson(courseData)};\n`;
   const searchIndexJs = `window.SEARCH_INDEX = ${safeJson(buildSearchIndex(modules, cookbook, glossary, dbEntries))};\n`;
   const versionHash = createHash('sha256');
@@ -1422,7 +1512,7 @@ async function build() {
   // Home, path, review, cookbook, glossary, cheat sheet and bookmarks.
   write(
     path.join(DIST, 'index.html'),
-    renderHome(modules, renderNav(modules, '', '', counts), '', { cookbookCount, videoCount, quizCount }),
+    renderHome(modules, renderNav(modules, '', '', counts), '', { cookbookCount, videoCount, quizCount, exerciseCount }),
   );
   write(
     path.join(DIST, 'path.html'),
@@ -1430,7 +1520,11 @@ async function build() {
   );
   write(
     path.join(DIST, 'review.html'),
-    renderReview(modules, renderNav(modules, 'review.html', '', counts), '', { cookbookCount, videoCount, quizCount }),
+    renderReview(modules, renderNav(modules, 'review.html', '', counts), '', { cookbookCount, videoCount, quizCount, exerciseCount }),
+  );
+  write(
+    path.join(DIST, 'exercises.html'),
+    renderExercises(modules, exercises, renderNav(modules, 'exercises.html', '', counts), '', engine),
   );
   // Databricks interview guide: overview and module pages.
   write(
@@ -1493,7 +1587,7 @@ async function build() {
 
   const seconds = ((Date.now() - start) / 1000).toFixed(2);
   console.log(
-    `Built ${lessons.length} lessons, ${cookbook.examples.length} cookbook examples, ${glossary.length} glossary terms, ${quizCount} quiz questions in ${seconds}s → dist/`,
+    `Built ${lessons.length} lessons, ${cookbook.examples.length} cookbook examples, ${glossary.length} glossary terms, ${quizCount} quiz questions, ${exerciseCount} coding exercises in ${seconds}s → dist/`,
   );
 }
 
