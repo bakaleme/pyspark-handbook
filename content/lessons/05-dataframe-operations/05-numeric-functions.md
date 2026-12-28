@@ -8,19 +8,9 @@ tags: [pyspark, numbers, math]
 
 ## What is it?
 
-`pyspark.sql.functions` includes native math functions: `round`, `bround`, `ceil`, `floor`, `abs`, `sqrt`, `pow`, `exp`, `log`, `mod`, `greatest`, `least`, `signum` and more.
+`pyspark.sql.functions` includes native math functions such as `round`, `bround`, `ceil`, `floor`, `abs`, `sqrt`, `pow`, `exp`, `log`, `mod`, `greatest`, `least` and `signum`. They run on every executor and stay inside the optimizer, so there is no need for a slow Python UDF.
 
-```python
-F.round("amount", 2)
-F.ceil("amount")
-F.greatest("amount", F.lit(0))
-```
-
-## Why do we need it?
-
-Prices need two decimals, percentages need safe division, scores need clamping to a range, and distances need a square root. Doing this in Python would pull data to the driver or require a slow UDF. Native math functions run on every executor and stay inside the optimizer.
-
-## A simple real-world example
+## Example
 
 An orders table has amounts such as `59.94` and `20.26`. A report needs each amount rounded to one decimal, rounded up, rounded down, and clamped to a minimum of 50.
 
@@ -36,32 +26,11 @@ An orders table has amounts such as `59.94` and `20.26`. A report needs each amo
 A numeric function takes one or more Columns and returns a new Column. Spark evaluates it per row in the JVM. Some details:
 
 - `round(x, n)` rounds to `n` decimal places using half-up rounding.
-- `bround` uses banker's rounding (half to even).
-- `ceil` rounds toward positive infinity, `floor` toward negative infinity.
-- `greatest`/`least` compare across columns row by row.
+- `bround` uses banker's rounding (half to even): `round(2.5)` is 3, `bround(2.5)` is 2.
+- `ceil` rounds toward positive infinity and `floor` toward negative infinity, so `floor(-1.2)` is -2 and `ceil(-1.2)` is -1.
+- `greatest` and `least` compare across columns row by row.
 
-## PySpark syntax
-
-```python
-from pyspark.sql import functions as F
-
-F.round("amount", 2)              # half-up
-F.bround("amount", 2)             # half-even
-F.ceil("amount")
-F.floor("amount")
-F.abs("amount")
-F.sqrt("amount")
-F.pow("amount", F.lit(2))
-F.exp("x")
-F.log("x")                        # natural log
-F.log10("x")
-F.mod("id", 2)
-F.greatest("a", "b")
-F.least("a", "b")
-F.signum("amount")
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import functions as F
@@ -80,8 +49,6 @@ result = orders.select(
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports Spark functions. |
@@ -95,16 +62,7 @@ result.show()
 | 13 | Closes the projection. |
 | 14 | Shows the result. |
 
-## Sample input
-
-```text
-order_id | amount
-O-1      | 59.94
-O-2      | 120.00
-O-3      | 20.26
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+------+-------+-------+-----+----------+
@@ -118,30 +76,12 @@ O-3      | 20.26
 
 ## Common mistakes
 
-- **Using `double` for money**: floating-point errors creep into sums. Use `decimal(10,2)` when cents must be exact.
-- **Confusing `round` and `bround`**: `round(2.5)` is 3, `bround(2.5)` is 2.
-- **Assuming `ceil`/`floor` behave like `int()`**: for negatives, `floor(-1.2) = -2` and `ceil(-1.2) = -1`.
-- **Dividing without guarding**: under Spark 4 ANSI mode, division by zero raises an error. Use a `when` guard.
-- **Mixing int and double**: integer arithmetic can truncate. Cast to `double` first.
-- **Ignoring nulls**: most math functions return null for a null input.
+- **Using `double` for money.** Floating-point errors creep into sums; use `decimal(10,2)` when cents must be exact.
+- **Confusing `round` and `bround`.** `round(2.5)` is 3, while `bround(2.5)` is 2.
+- **Assuming `ceil` and `floor` behave like `int()`.** For negatives, `floor(-1.2) = -2` and `ceil(-1.2) = -1`.
+- **Dividing without guarding.** Under Spark 4 ANSI mode, division by zero raises an error; guard with `F.when(F.col("d") != 0, ...)`.
 
-## Performance tips
-
-- These functions are native: no UDF serialization.
-- Round only at the end, not at every step, to avoid accumulating error.
-- Clamp with `greatest`/`least` instead of a `when` chain.
-- Guard division with `F.when(F.col("d") != 0, F.col("n") / F.col("d"))`.
-- Use `decimal` for financial arithmetic and `double` for statistics.
-
-## Interview questions
-
-1. What is the difference between `round` and `bround`?
-2. How do `ceil` and `floor` behave for negative numbers?
-3. How do you avoid division by zero in Spark 4?
-4. When should you use `decimal` instead of `double`?
-5. How do you get the larger of two columns per row?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

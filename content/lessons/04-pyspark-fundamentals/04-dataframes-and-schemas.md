@@ -8,36 +8,11 @@ tags: [pyspark, dataframe, schema]
 
 ## What is it?
 
-A **DataFrame** is a distributed table: rows of data grouped into named columns, with a **schema** that describes each column's name and type. It looks like a pandas DataFrame, but the data can be spread across many machines.
+A **DataFrame** is a distributed table: rows of data grouped into named columns, with a **schema** that describes each column's name and type. A schema is made of `StructField` entries inside a `StructType`, each with a name, a type and a nullability flag. You can write it as a compact DDL string or programmatically with `StructType` and `StructField`.
 
-A schema is made of `StructField` entries inside a `StructType`. Each field has a name, a type and a nullability flag.
+## Example
 
-You can write the same schema two ways — choose by where the schema will live:
-
-| Form | Example | Best for |
-| --- | --- | --- |
-| **DDL string** | `"id INT, name STRING, salary DOUBLE"` | Concise, readable; easy to keep in a config file or pass as a `--schema` option. |
-| **`StructType` / `StructField`** | `T.StructField("id", T.IntegerType(), False)` | Programmatic code: explicit nullability and metadata, built or changed in Python. |
-
-Always import the types module as `T` — `from pyspark.sql import types as T` — and write
-`T.StructType(...)`. Never use `from pyspark.sql.types import *`: it shadows Python built-ins.
-
-## Why do we need it?
-
-The schema tells Spark how to store, compare and compute values. If `salary` is a string, `salary > 100000` compares text, not numbers. If a column is marked "not nullable" and a null arrives, Spark raises an error.
-
-Explicit schemas also make code faster and safer: Spark does not have to read the data once just to guess types.
-
-## A simple real-world example
-
-An HR file has these columns:
-
-- employee id,
-- name,
-- department,
-- salary.
-
-The salary column should be a number, and id should never be empty. Writing that down as a schema prevents a bad file from silently producing nonsense.
+An HR file has employee id, name, department and salary. The salary column should be a number and the id should never be empty. Writing that down as a schema prevents a bad file from silently producing nonsense.
 
 ## How it works
 
@@ -50,29 +25,11 @@ The salary column should be a number, and id should never be empty. Writing that
 3. Each executor holds some partitions.
 4. Transformations are planned lazily; an action such as `show()` runs the job.
 
-
 Rows are immutable: every transformation returns a new DataFrame with a new plan.
 
-## PySpark syntax
+A schema tells Spark how to store and compare values: if `salary` is a string, `salary > 100000` compares text, not numbers. Explicit schemas also skip a type-guessing pass. Import types as `T` (`from pyspark.sql import types as T`) and write `T.StructType(...)`; never use `from pyspark.sql.types import *`, which shadows Python built-ins.
 
-```python
-from pyspark.sql import types as T
-
-schema = T.StructType([
-    T.StructField("id", T.IntegerType(), False),
-    T.StructField("name", T.StringType(), True),
-])
-
-df = spark.createDataFrame([(1, "Ada")], schema=schema)
-
-# The same idea as a DDL string: shorter, and easy to store in config.
-ddl_schema = "id INT, name STRING, salary DOUBLE"
-schema_from_ddl = T.StructType.fromDDL(ddl_schema)  # a StructType, if you need one
-```
-
-Common types: `T.IntegerType`, `T.LongType`, `T.DoubleType`, `T.StringType`, `T.BooleanType`, `T.DateType`, `T.TimestampType`, `T.ArrayType`, `T.MapType`, `T.StructType`. Use `types as T`, never `from pyspark.sql.types import *`.
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import types as T
@@ -94,10 +51,6 @@ print(df.count())
 # Equivalent DDL form: schema="id INT, name STRING, department STRING, salary DOUBLE"
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the types module as `T` (never `import *`). |
@@ -116,21 +69,7 @@ Blank lines are not listed.
 | 16 | Counts rows; this is an action and runs a job. |
 | 17 | Shows the equivalent DDL string form of this schema. |
 
-## Sample input
-
-```text
-rows:
-(1, "Ada", "Engineering", 120000.0)
-(2, "Bola", "Sales", 90000.0)
-
-schema:
-id          integer, not null
-name        string
-department  string
-salary      double
-```
-
-## Expected output
+Expected output:
 
 ```output
 root
@@ -153,30 +92,12 @@ root
 
 ## Common mistakes
 
-- **Swapping arguments**: the signature is `createDataFrame(data, schema=None, ...)`. Pass the schema by keyword when in doubt.
+- **Swapping arguments.** The signature is `createDataFrame(data, schema=None, ...)`; pass the schema by keyword when in doubt.
 - **Marking a column not nullable but loading nulls.** The job fails at runtime.
 - **Letting Spark infer types from huge files.** Inference reads the data an extra time.
-- **Mixing Python types in a column**, such as strings and ints in the same field. Spark picks one type and may convert or fail.
-- **Forgetting that `df.dtypes` returns Spark type names**, not Python classes.
-- **Assuming row order is preserved.** DataFrames have no guaranteed order; use `orderBy`.
-- **Using `from pyspark.sql.types import *`.** It shadows Python built-ins. Use `from pyspark.sql import types as T` and write `T.StructType(...)`.
+- **Using `from pyspark.sql.types import *`.** It shadows Python built-ins; import `types as T` instead.
 
-## Performance tips
-
-- Provide an explicit schema when reading files: it avoids an extra pass and gives stable types.
-- Prefer narrower types (`IntegerType` over `LongType` when values are small) to reduce memory.
-- Reuse `df.schema` when writing one dataset in the same shape as another.
-- Do not call `collect()` just to inspect a schema; `printSchema()` is enough.
-
-## Interview questions
-
-1. What is the difference between a DataFrame and an RDD?
-2. Why is an explicit schema better than inference?
-3. What does `nullable = false` mean in practice?
-4. How do you change the type of a column?
-5. What is a `StructType` and how does it relate to `StructField`?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -199,4 +120,4 @@ root
 
 ## Summary
 
-A DataFrame is a distributed table with a schema. The schema gives every column a name and a type, and controls nullability. Define it explicitly when you can: your code becomes faster, clearer and harder to break. For files specifically, [Schema inference and explicit schemas](../08-reading-and-writing-data/schema-inference-explicit-schemas.html) applies the same explicit-schema contract to CSV and JSON reads.
+A DataFrame is a distributed table with a schema that gives every column a name, type and nullability. Define it explicitly when you can: your code becomes faster, clearer and harder to break. For files specifically, [Schema inference and explicit schemas](../08-reading-and-writing-data/schema-inference-explicit-schemas.html) applies the same explicit-schema contract to CSV and JSON reads.

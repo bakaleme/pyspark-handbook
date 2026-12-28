@@ -8,43 +8,18 @@ tags: [project, integration, joins, parquet]
 
 ## What is it?
 
-An integration pipeline that builds a **customer 360** table from three systems:
+An integration pipeline that builds a **customer 360** table from a CRM `customers.csv` (which may have duplicate rows), `orders.json` and payment `transactions.parquet`. Deduplicate customers by `customer_id` (latest `signup_date`); aggregate orders per customer (count, revenue, last order date) and successful transactions; left join so customers with no activity appear; fill missing metrics with zeros, compute `total_revenue` and write Parquet.
 
-- `customers.csv` — the CRM export (may contain duplicate customer rows)
-- `orders.json` — the order service events
-- `transactions.parquet` — payment records, with a status
+## Example
 
-**Requirements**
-
-- Deduplicate customers by `customer_id`, keeping the latest `signup_date`.
-- Aggregate orders per customer: count, revenue, last order date.
-- Aggregate successful transactions per customer.
-- Left join everything so that customers with no activity still appear.
-- Fill missing metrics with zeros and compute `total_revenue`.
-- Write the result to Parquet.
-
-## Why do we need it?
-
-Data rarely arrives as one clean table. A customer's profile lives in a CRM, their orders in
-an event stream, their payments in a warehouse. Integration is the job of putting one
-business entity back together. The hard parts are grain, duplicates and missing matches, and
-that is exactly what this project practices.
-
-## A simple real-world example
-
-Support asks: "How much has Ada spent with us, and when did she last order?" Answering
-requires the CRM profile, the order history and the payment history, joined on one key. If
-the CRM has a duplicated customer row, the join doubles Ada's revenue. If you use an inner
-join, customers with no orders disappear from the report.
+Support asks how much Ada has spent and when she last ordered. The answer joins CRM profile, order history and payment history on one key; a duplicate CRM row doubles Ada's revenue, and an inner join drops customers with no orders.
 
 ## How it works
 
 1. Read each source in its native format.
-2. Deduplicate the dimension.
-3. Aggregate each fact table to one row per customer.
-4. Left join dimension and facts.
-5. Fill nulls and compute derived metrics.
-6. Write and verify.
+2. Deduplicate the dimension and aggregate each fact table to one row per customer.
+3. Left join, fill nulls and compute derived metrics.
+4. Write Parquet and verify.
 
 <figure class="concept-figure">
   <div class="flow-row"><span class="flow-box">CRM CSV</span><span class="flow-arrow">→ dedupe →</span><span class="flow-box">customers</span></div>
@@ -54,19 +29,7 @@ join, customers with no orders disappear from the report.
   <figcaption>Aggregate facts before joining so each key is unique on both sides.</figcaption>
 </figure>
 
-## PySpark syntax
-
-```python
-spark.read.csv(path, header=True, schema=schema)
-spark.read.json(path)
-spark.read.parquet(path)
-df.groupBy("customer_id").agg(F.sum("amount").alias("revenue"))
-a.join(b, "customer_id", "left")
-df.fillna({"count": 0, "revenue": 0.0})
-df.write.mode("overwrite").parquet(path)
-```
-
-## Commonly used code
+## Code
 
 ```python
 import os
@@ -154,55 +117,25 @@ with tempfile.TemporaryDirectory() as tmp:
     print("rows written:", spark.read.parquet(output_path).count())
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 1–6 | Imports file helpers, windows, functions and types. |
-| 8–13 | Defines the CRM schema, including a real `DateType`. |
+| 1-2, 4-6 | Imports file helpers, windows, functions and types. |
+| 8-13 | Defines the CRM schema, including a real `DateType`. |
 | 16 | Declares the pipeline function with all paths as arguments. |
 | 17 | Reads customers with the explicit schema. |
-| 18 | Window per customer, newest signup first. |
-| 19 | Keeps the latest customer row and drops the helper column. |
-| 21 | Reads JSON orders and converts the date string to a date. |
-| 22 | Reads Parquet transactions; the format carries the schema. |
-| 24–28 | One row per customer: order count, revenue, last order. |
-| 30–32 | Filters successful payments, then aggregates them. |
-| 34–43 | Builds the result in one chain. |
-| 36–37 | Left joins keep customers without orders or transactions. |
-| 38 | Fills missing metrics so arithmetic does not produce nulls. |
-| 39 | Adds total revenue, rounded. |
-| 40–42 | Selects the final columns and sorts. |
-| 45–46 | Overwrites Parquet output and returns the DataFrame. |
-| 49–52 | Creates a temporary directory and four paths. |
-| 53–60 | Writes the CRM CSV with a duplicate C-2 row. |
-| 62–68 | Writes the orders JSON file. |
-| 70–79 | Creates and writes the transactions Parquet source. |
-| 81–83 | Runs the pipeline, shows the result, reads it back. |
+| 18-19 | Picks the latest customer row per key with `row_number()`. |
+| 21-22 | Reads JSON orders (converting the date to a date) and Parquet transactions. |
+| 24-28 | Aggregates orders to one row per customer: count, revenue and last order date. |
+| 30-32 | Filters successful payments, then aggregates them. |
+| 34-43 | Joins customers to both fact tables, fills nulls, computes total revenue, selects and sorts. |
+| 45-46 | Overwrites Parquet output and returns the result. |
+| 49-53 | Creates a temporary directory and four paths. |
+| 55-62 | Writes the CRM CSV with a duplicate C-2 row. |
+| 64-69 | Writes the orders JSON file. |
+| 71-79 | Creates and writes the transactions Parquet source. |
+| 81-83 | Runs the pipeline, shows the result and reads it back. |
 
-## Sample input
-
-```text
-customers.csv
-customer_id,name,city,signup_date
-C-1,Ada,Paris,2024-01-01
-C-2,Grace,London,2024-01-03
-C-2,Grace,London,2024-01-05
-C-3,Alan,Rome,2024-02-01
-
-orders.json
-{"order_id": 1, "customer_id": "C-1", "amount": 120.5, "order_date": "2024-02-01"}
-{"order_id": 2, "customer_id": "C-1", "amount": 80.0, "order_date": "2024-02-10"}
-{"order_id": 3, "customer_id": "C-2", "amount": 200.0, "order_date": "2024-03-01"}
-
-transactions.parquet
-txn_id | customer_id | amount | txn_time            | status
-1      | C-1         | 50.0   | 2024-02-05 10:00:00 | success
-2      | C-2         | 20.0   | 2024-03-02 11:00:00 | success
-3      | C-1         | 10.0   | 2024-02-06 12:00:00 | failed
-```
-
-## Expected output
+Expected output:
 
 ```output
 +-----------+-----+------+-----------+-------------+-----------+-------------+---------------+
@@ -217,50 +150,12 @@ rows written: 3
 
 ## Common mistakes
 
-- **Inner joins.** Customers with no orders vanish; use left joins.
-- **Joining before aggregating.** Duplicate order rows multiply the customer row.
-- **Forgetting the dimension dedupe.** C-2 would appear twice.
-- **Counting failed transactions.** Filter status before the aggregate.
-- **Leaving null metrics.** `null + 10` is null; fill zeros first.
-- **Mismatched types on the join key** (`int` vs `string`), which silently prevents matches.
-- **Trusting inference for reference data.** Declare the schema.
+- Using inner joins, so customers with no orders vanish.
+- Joining before aggregating, so duplicate order rows multiply the customer row.
+- Forgetting to deduplicate the dimension, so C-2 appears twice.
+- Leaving null metrics before arithmetic, since `null + 10` is null.
 
-## Performance tips
-
-- Broadcast small dimensions; Spark often does it automatically.
-- Filter and aggregate facts before the join to shrink the shuffle.
-- Select only the needed columns from each source.
-- Partition the output by a column used in downstream filters.
-- Avoid `collect()`; use `show(5)` while developing.
-- If sources are huge, process each fact table separately and union the metrics.
-
-## Interview questions
-
-**1. How do you decide the grain of the result?**
-
-The business entity: here, one row per customer. Every aggregate must be reduced to that grain before the join, and the test asserts the row count.
-
-**2. What happens if two customers rows have different cities?**
-
-With `row_number` ordered by `signup_date desc`, the newest row wins. The rule must be explicit, because `dropDuplicates` would pick arbitrarily.
-
-**3. Why filter transactions by status before aggregating?**
-
-Only successful money counts. Filtering first is also cheaper: less data is shuffled. If you filtered after the join, you could turn the left join into an inner join by accident.
-
-**4. How would you handle a customer that exists in orders but not in customers?**
-
-The left join starts from customers, so that order customer disappears. To keep it, do a full outer join or union a default dimension row. Interviewers often ask this follow-up.
-
-**5. How would you make this pipeline incremental?**
-
-Keep a high-water mark per source, read only new rows, aggregate into the existing table with a merge on `customer_id`, and store the watermark atomically.
-
-**6. How would you detect bad integration output?**
-
-Row count equals the customer count, the key is unique, totals match the sum of source facts, and no required column is null.
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -281,6 +176,7 @@ Row count equals the customer count, the key is unique, totals match the sum of 
 }
 ```
 
+Tests for the pipeline (assuming `integrate` lives in `integration.py`):
 
 ```python
 import pytest
@@ -331,6 +227,6 @@ Run with `pytest -q`. Add a test for a duplicated order row and confirm it does 
 
 ## Summary
 
-Multi-source integration is: read each format, reduce each source to the target grain, join on a clean key, and fill the gaps that left joins create. The customer 360 table is one of the most common deliverables in a data team, and this pipeline is its smallest complete version.
+Multi-source integration reads each format, reduces each source to the target grain, joins on a clean key and fills the gaps left joins create. This is the smallest complete customer 360 pipeline.
 
 See also [Chain three joins](../../cookbook.html#e-013) — to chain several joins across sources.

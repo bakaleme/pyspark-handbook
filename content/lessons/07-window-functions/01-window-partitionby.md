@@ -19,28 +19,11 @@ chapters:
 
 ## What is it?
 
-A **window function** computes a value for each row by looking at a group of related rows, called a window, while keeping every row in the output.
+A **window function** computes a value for each row by looking at a group of related rows called a window, while keeping every row in the output. The `Window` class describes that group with `partitionBy`, `orderBy` and a frame.
 
-The `Window` class describes that group:
+## Example
 
-```python
-from pyspark.sql import Window
-
-w = Window.partitionBy("department").orderBy("salary")
-df.withColumn("dept_avg", F.avg("salary").over(w))
-```
-
-- `partitionBy` splits the data into independent groups.
-- `orderBy` orders rows inside each group.
-- `rowsBetween` / `rangeBetween` define which rows the function can see (the frame).
-
-## Why do we need it?
-
-`groupBy` collapses rows: you lose the individual employee. Windows let you compare a row with its group: each salary versus the department average, each month versus the previous one, each row's rank. That is why they power ranking, running totals, moving averages and deduplication.
-
-## A simple real-world example
-
-An HR report wants each employee's salary, the average for their department, and the difference from that average. One row per employee, with two extra columns. A `groupBy` would return only one row per department, so a window is the right tool.
+An HR report wants each employee's salary, the average for their department and the difference from that average. One row per employee, with two extra columns; a `groupBy` would return only one row per department.
 
 ## How it works
 
@@ -52,32 +35,10 @@ An HR report wants each employee's salary, the average for their department, and
 2. Inside each group, rows are ordered if the spec says so.
 3. The frame decides which rows are visible to the function for the current row.
 4. The function computes a value, and the current row keeps its identity.
-5. The output has the same number of rows as the input (unless you filter).
 
+With `orderBy` and no explicit frame, Spark uses `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which includes tied rows. Specify `rowsBetween` when you need a row-by-row frame.
 
-The default frame matters. With `orderBy` and no explicit frame, Spark uses `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which includes tied rows. Specify `rowsBetween` when you need a row-by-row frame.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-w = Window.partitionBy("department")
-w_ordered = Window.partitionBy("department").orderBy("salary")
-
-F.avg("salary").over(w)
-F.sum("salary").over(w_ordered)
-F.row_number().over(w_ordered)
-
-# Frame: from the start of the partition to the current row
-w_running = w_ordered.rowsBetween(Window.unboundedPreceding, Window.currentRow)
-
-# Reuse a spec
-df.withColumn("dept_total", F.sum("salary").over(w))
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -98,8 +59,6 @@ result = employees.withColumn(
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -115,17 +74,7 @@ result.show()
 | 15 | Closes the call. |
 | 16 | Shows the rows. |
 
-## Sample input
-
-```text
-employees
-id | name | department  | salary
-1  | Ada  | Engineering | 120000
-2  | Bola | Engineering | 90000
-3  | Chen | Sales       | 105000
-```
-
-## Expected output
+Expected output:
 
 ```output
 +---+----+-----------+------+--------+-------------+
@@ -139,31 +88,12 @@ id | name | department  | salary
 
 ## Common mistakes
 
-- **No `partitionBy`**: the window spans the whole table, which is rarely what you want (and puts everything in one partition).
-- **No `orderBy` for rank/lag functions**: results are arbitrary.
-- **Trying to use a window alias inside the same `select`**: you cannot reference `dept_avg` in the same projection that defines it. Use a second `withColumn` or `select`.
-- **Filtering on a window result directly**: add it as a column, then filter.
-- **Ignoring the default frame**: running sums with ties can double-count without `rowsBetween`.
-- **Mixing `groupBy` and windows in one call** without thinking about which rows survive.
+- **No `partitionBy`.** The window spans the whole table, which puts everything in one partition.
+- **No `orderBy` for rank or lag functions.** Results are arbitrary.
+- **Referencing a window alias in the same select.** Use a second `withColumn` or `select`.
+- **Ignoring the default frame.** Running sums with ties can double-count without `rowsBetween`.
 
-## Performance tips
-
-- Windows require a shuffle by the partition key, plus a sort when ordered.
-- Reuse the same window spec across several functions: Spark can share the shuffle.
-- Each *different* spec may add another sort or shuffle.
-- Filter and select before the window.
-- Watch skew: a key with millions of rows makes one task huge.
-- For simple per-group aggregates without row-level detail, `groupBy` is cheaper.
-
-## Interview questions
-
-1. What is the difference between a window function and `groupBy`?
-2. What do `partitionBy` and `orderBy` do in a window spec?
-3. What is a frame, and what is the default?
-4. Why does the row count stay the same?
-5. When would you prefer `groupBy` over a window?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

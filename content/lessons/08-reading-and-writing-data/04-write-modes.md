@@ -8,88 +8,23 @@ tags: [spark, data-sources, writing, save-modes]
 
 ## What is it?
 
-A **write mode** tells Spark what to do when the output path or table already exists.
-Spark supports four modes:
+A **write mode** tells Spark what to do when the output path or table already exists. `error` (also `errorifexists`) fails and is the default, `overwrite` replaces the data, `append` adds files or rows, and `ignore` does nothing if the target exists.
 
-- `error` (also called `errorifexists`) - fail. This is the default.
-- `overwrite` - replace the existing data.
-- `append` - add new files to the existing data.
-- `ignore` - do nothing if the output exists.
+## Example
 
-```python
-df.write.mode("append").parquet(path)
-```
-
-## Why do we need it?
-
-Jobs run again. A retry, a backfill or a daily schedule all hit the same output path. If
-you do not choose a mode, the default `error` stops the job the second time it runs.
-
-The mode also decides correctness. Appending a full snapshot twice duplicates every row.
-Overwriting a shared folder can delete another job's data.
-
-## A simple real-world example
-
-A pipeline writes orders every hour:
-
-- New orders go to the events table with `append`.
-- The `orders_current` snapshot is rebuilt with `overwrite`.
-- A seed file of country codes is written once with `ignore`.
-
-Each dataset needs a different mode.
+A pipeline writes orders every hour. New orders append to the events table, the `orders_current` snapshot is rebuilt with overwrite, and a seed file of country codes is written once with ignore. Each dataset needs a different mode.
 
 ## How it works
 
-```text
-write request
-     │
-     ├── path exists? ── no ──▶ write
-     │
-     └── yes ──▶ mode?
-                  ├── error     ▶ raise AnalysisException
-                  ├── overwrite ▶ delete target, then write
-                  ├── append    ▶ add new files / rows
-                  └── ignore    ▶ return without writing
-```
+- For file sinks, `overwrite` deletes the target directory first; `append` only adds new part files and does not check duplicates.
+- `ignore` returns without writing when the target exists; `error` raises `AnalysisException`.
+- With `spark.sql.sources.partitionOverwriteMode=dynamic`, overwrite replaces only the partitions present in the new data. This is the safe way to rewrite one day.
+- For tables, `overwrite` replaces the contents. `insertInto` matches columns by position; `saveAsTable` matches by name.
+- Spark 4.3 SQL adds `INSERT ... REPLACE WHERE` with an explicit column list on catalogs that support it (Delta Lake, Unity Catalog). Plain file paths use `mode("overwrite")`.
 
-- For file sinks, `overwrite` deletes the target directory first.
-- `append` just adds new part files. It does not check for duplicates.
-- For managed tables, `overwrite` replaces the table contents and can change the schema.
-- With `spark.sql.sources.partitionOverwriteMode=dynamic`, an overwrite only replaces the
-  partitions present in the new data. This is the safe way to rewrite one day.
+## Code
 
-## PySpark syntax
-
-```python
-df.write.mode("overwrite").parquet(path)
-df.write.mode("append").json(path)
-df.write.mode("ignore").csv(path)
-df.write.mode("error").orc(path)
-
-# Same write, spelled out: .parquet(out) is shorthand for format + path + save()
-df.write.format("parquet").mode("overwrite").option("path", out).save()
-df.write.mode("overwrite").parquet(out)
-
-# Tables: two-level names for a local catalog, three-level for Unity Catalog
-df.write.mode("overwrite").saveAsTable("analytics.orders")
-df.write.mode("overwrite").saveAsTable("workspace.default.orders")  # Unity Catalog
-df.write.mode("append").insertInto("workspace.default.orders")
-```
-
-For tables on catalogs that support it (Delta Lake / Unity Catalog), Spark 4.3 SQL also
-offers a targeted replace with an explicit column list — only the matching rows are
-replaced, the rest of the table is untouched:
-
-```sql
-INSERT INTO TABLE workspace.default.orders (order_id, amount, status)
-REPLACE WHERE status = 'paid'
-SELECT order_id, amount, status FROM staging_orders WHERE status = 'paid';
-```
-
-Plain file paths have no `REPLACE WHERE`: use `mode("overwrite")` (optionally with dynamic
-partition overwrite, below) for files.
-
-## Commonly used code
+Input: a first batch of two orders and a second batch of one order.
 
 ```python
 import os
@@ -103,51 +38,32 @@ df = spark.createDataFrame(
     ["order_id", "amount", "status"],
 )
 
-# first write creates the folder
 df.write.mode("overwrite").parquet(out)
 
-# a second batch is added without touching the first
 more = spark.createDataFrame([(3, 75.0, "paid")], ["order_id", "amount", "status"])
 more.write.mode("append").parquet(out)
 
-# ignore does nothing because the folder exists
 more.write.mode("ignore").parquet(out)
 
-spark.read.parquet(out).count()
+result = spark.read.parquet(out)
+result.show()
+print("count after append and ignore:", result.count())
 ```
-
-## Line-by-line explanation
-
-Lines refer to the `## Commonly used code` block above.
 
 | Line | What it does |
 | --- | --- |
 | 1-2 | Imports `os` and `tempfile` to build a throwaway output path. |
 | 4-5 | Creates a temp folder and the `orders` output path inside it. |
 | 7-10 | Builds the first batch: two orders with id, amount and status. |
-| 12 | Comment: the first write creates the folder. |
-| 13 | `overwrite` write: replaces the output folder with the first DataFrame. |
-| 15 | Comment: a second batch is added without touching the first. |
-| 16 | Builds the second batch: one more paid order. |
-| 17 | `append` write: adds the second DataFrame as new Parquet files next to the first. |
-| 19 | Comment: `ignore` does nothing because the folder already exists. |
-| 20 | `ignore` write: sees the folder exists and writes nothing. |
-| 22 | Reads the folder back and counts rows — 3 (2 first batch + 1 appended). |
+| 12 | `overwrite` write: replaces the output folder with the first DataFrame. |
+| 14 | Builds the second batch: one more paid order. |
+| 15 | `append` write: adds the second DataFrame as new Parquet files next to the first. |
+| 17 | `ignore` write: sees the folder exists and writes nothing. |
+| 19 | Reads the folder back into a DataFrame. |
+| 20 | Shows the rows: 2 from the first batch plus 1 appended. |
+| 21 | Prints the row count, 3. |
 
-## Sample input
-
-```text
-first batch
-order_id | amount | status
-1        | 100.0  | paid
-2        | 50.0   | pending
-
-second batch
-order_id | amount | status
-3        | 75.0   | paid
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+------+-------+
@@ -163,32 +79,12 @@ count after append and ignore: 3
 
 ## Common mistakes
 
-- **Relying on the default mode**: the second run fails with a path-already-exists error.
-- **Appending a full snapshot**: every run duplicates the rows. Use overwrite or a merge.
-- **Overwriting a shared parent folder**: other partitions disappear.
-- **Expecting `ignore` to update data**: it does nothing when the target exists.
-- **Assuming `append` deduplicates**: it does not. The same file can be added twice.
-- **Overwriting a table and losing the schema**: write with the full column set.
+- **Relying on the default mode.** The second run fails with a path-already-exists error.
+- **Appending a full snapshot.** Every run duplicates the rows; use overwrite or a merge.
+- **Overwriting a shared parent folder.** Other jobs' data disappears.
+- **Expecting `ignore` to update data.** It does nothing when the target exists.
 
-## Performance tips
-
-- Use `append` for growing event data and `overwrite` for small rebuilt snapshots.
-- Use dynamic partition overwrite to replace one day without rewriting everything.
-- Writing files? `.parquet(out)` and `.format("parquet").option("path", out).save()` are the same write; prefer the explicit `format(...).mode(...).option("path", ...).save()` form when options beyond the path matter.
-- Writing a Unity Catalog table? Use the three-level name — `saveAsTable("workspace.default.orders")` — and the table schema is enforced on write. For a targeted SQL replace on such tables, Spark 4.3 supports `INSERT ... REPLACE WHERE` with a column list (see `## PySpark syntax`).
-- Keep file sizes healthy: append many small files and you get the small-files problem.
-- Write once per job when possible; each write is a separate job.
-- After an overwrite, downstream caches may be stale. Refresh them.
-
-## Interview questions
-
-1. What is the default write mode in Spark?
-2. What is the difference between `overwrite` and `append`?
-3. When would you use `ignore`?
-4. How does dynamic partition overwrite change the meaning of `overwrite`?
-5. Why can `append` create duplicates?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -211,8 +107,6 @@ count after append and ignore: 3
 
 ## Summary
 
-Write modes decide how Spark treats an existing target. `error` is the default and is
-safe but stops reruns. `overwrite` replaces, `append` adds and `ignore` skips. Pick the
-mode that matches the meaning of the dataset, not just the one that avoids errors.
+Write modes decide how Spark treats an existing target. `error` is the default and stops reruns, `overwrite` replaces, `append` adds and `ignore` skips. Pick the mode that matches the meaning of the dataset, not just the one that avoids errors.
 
 See also [Write modes: append vs overwrite](../../cookbook.html#i-006) — to compare append against overwrite while writing.

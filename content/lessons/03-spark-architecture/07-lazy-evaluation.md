@@ -18,62 +18,26 @@ chapters:
 
 ## What is it?
 
-**Lazy evaluation** means Spark records transformations but does not execute them
-immediately. Work starts only when an **action** asks for a result.
+**Lazy evaluation** means Spark records transformations but does not execute them immediately. Work starts only when an **action** asks for a result.
 
-```python
-df = spark.read.csv("data/orders.csv", header=True)   # nothing runs
-filtered = df.filter(df.order_id.isNotNull())         # still nothing
-rows = filtered.count()                              # now a job runs
-```
+## Example
 
-## Why do we need it?
-
-If Spark ran each step immediately, it would materialize huge intermediate results and miss
-chances to optimize. Laziness lets Spark see the whole chain first: push filters down, skip
-unused columns, pipeline narrow operations and choose join strategies. It also avoids work
-when the final result does not need some steps.
-
-## A simple real-world example
-
-A shopping trip:
-
-- writing the list is lazy (no shopping yet),
-- going to the store and buying is the action.
-
-You can edit the list as much as you like before leaving. Once you shop, the list is fixed
-and the work happens.
+A shopping list is lazy: writing items does no shopping. Going to the store and buying is the action. You can edit the list freely until then.
 
 ## How it works
 
-- **Transformations** return a new DataFrame: `select`, `filter`, `withColumn`, `join`,
-  `groupBy`, `orderBy`, `distinct`.
-- **Actions** return a value or write data: `show`, `count`, `collect`, `take`, `first`,
-  `write`, `foreach`.
-
-```python
-plan = df.select("id", "amount").filter("amount > 0")  # no execution
-plan.explain()                                        # prints the plan only
-plan.show()                                           # action: executes
-```
+- **Transformations** return a new DataFrame: `select`, `filter`, `withColumn`, `join`, `groupBy`, `orderBy`, `distinct`.
+- **Actions** return a value or write data: `show`, `count`, `collect`, `take`, `first`, `write`, `foreach`.
 
 ```diagram
 {"name": "lazy-evaluation", "caption": "Transformations only extend the plan. The action is what triggers execution.", "alt": "Transformations building a plan until an action triggers execution"}
 ```
 
-Some operations look lazy but are not: `inferSchema=True` samples the file and runs a job,
-and `df.cache()` marks data for caching but fills it only when an action runs.
+Seeing the whole chain lets Spark push filters down, skip unused columns and pipeline narrow operations. Some operations look lazy but are not: `inferSchema=True` samples the file and runs a job, and `df.cache()` fills the cache only when an action runs.
 
-## PySpark syntax
+## Code
 
-```python
-df = spark.read.parquet("data/orders/")
-result = df.filter(df.amount > 100).select("order_id", "amount")
-result.explain()     # plan only
-result.show()        # action
-```
-
-## Commonly used code
+Input: `data/orders.csv` with `order_id` and `amount`, including one blank `order_id`.
 
 ```python
 df = spark.read.csv("data/orders.csv", header=True)
@@ -83,8 +47,6 @@ rows = filtered.count()
 print(f"rows: {rows}")
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Creates a DataFrame; no Spark job yet with schema inference off. |
@@ -93,16 +55,7 @@ print(f"rows: {rows}")
 | 4 | count() is an action, so the plan executes and returns a number. |
 | 5 | Prints the returned row count. |
 
-## Sample input
-
-```text
-order_id,amount
-1,120.0
-2,80.5
-,45.0
-```
-
-## Expected output
+Expected output:
 
 ```output
 nothing has run yet
@@ -111,29 +64,12 @@ rows: 2
 
 ## Common mistakes
 
-- **Expecting a transformation to do something**: nothing happens until an action.
-- **Calling `explain()` and thinking it ran the job**: it only prints the plan.
-- **Forgetting that schema inference runs a job at read time**.
-- **Repeating actions without caching**: each action recomputes the plan.
-- **Blaming a slow read when the time is in the first action**.
+- **Expecting a transformation to run.** Nothing happens until an action.
+- **Calling `explain()` and thinking it ran the job.** It only prints the plan.
+- **Forgetting that schema inference runs a job at read time.**
+- **Repeating actions without caching.** Each action recomputes the plan.
 
-## Performance tips
-
-- Put all transformations in one chain, then run one action.
-- Cache a DataFrame if several actions reuse it.
-- Avoid `collect()` when `show()` or `take()` is enough.
-- Filter early; laziness lets Spark optimize, but smaller data still helps.
-- Use `explain()` to inspect before triggering an expensive job.
-
-## Interview questions
-
-1. What is the difference between a transformation and an action?
-2. Why does Spark delay execution?
-3. Name three actions and three transformations.
-4. Does `cache()` trigger computation?
-5. What is one operation that runs a job even though it looks like a read?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -156,8 +92,6 @@ rows: 2
 
 ## Summary
 
-Spark builds a plan lazily and executes it only on an action. This lets Catalyst optimize
-the whole chain and avoids needless intermediate work. Remember the exceptions (schema
-inference, caching) and cache when multiple actions reuse the same result.
+Spark builds a plan lazily and executes it only on an action. This lets Catalyst optimize the whole chain and avoids needless intermediate work. Remember the exceptions (schema inference, caching) and cache when multiple actions reuse the same result.
 
 See also [Transformations vs Actions](transformations-vs-actions.html) — for which calls build a plan and which calls run it.

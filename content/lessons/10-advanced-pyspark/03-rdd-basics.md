@@ -8,37 +8,11 @@ tags: [spark, advanced, rdd, pair-rdd, transformations]
 
 ## What is it?
 
-An **RDD** (Resilient Distributed Dataset) is an immutable, partitioned collection of
-Python objects spread across the cluster. It was Spark's first API.
+An **RDD** (Resilient Distributed Dataset) is an immutable, partitioned collection of Python objects spread across the cluster. It was Spark's first API. DataFrames are built on the same execution engine, but RDDs give you raw Python objects instead of rows with a schema. RDD APIs (`sparkContext`, `.rdd`) are not supported on Spark Connect or Databricks Serverless.
 
-```python
-rdd = spark.sparkContext.parallelize([1, 2, 3, 4])
-rdd.map(lambda x: x * 2).collect()   # [2, 4, 6, 8]
-```
+## Example
 
-DataFrames are built on top of the same execution engine, but RDDs give you raw Python
-objects instead of rows with a schema.
-
-**Spark Connect / Databricks note:** RDD APIs (`sparkContext`, `.rdd`) are **NOT supported** on Spark Connect or Databricks Serverless / Free Edition. Always use the DataFrame/SQL API for new code.
-
-## Why do we need it?
-
-RDDs are still useful for:
-
-- Unstructured data where no schema fits.
-- Legacy code and libraries written against the RDD API.
-- Fine-grained control over partitioning and custom objects.
-- Understanding what DataFrames actually do underneath.
-
-They are also a good teaching tool: `map`, `filter` and `reduceByKey` show the
-distributed model directly.
-
-## A simple real-world example
-
-A team receives plain text logs and wants the most frequent words. `flatMap` splits each
-line, `map` creates `(word, 1)` pairs and `reduceByKey` sums them.
-
-The result can be converted back to a DataFrame for SQL analysis.
+A team receives plain text logs and wants the most frequent words. `flatMap` splits each line, `map` creates `(word, 1)` pairs and `reduceByKey` sums them; the result can be converted back to a DataFrame for SQL analysis.
 
 ## How it works
 
@@ -47,34 +21,14 @@ The result can be converted back to a DataFrame for SQL analysis.
 ```
 
 - An RDD is split into partitions, one per task.
-- **Transformations** (`map`, `filter`, `flatMap`) are lazy. They build a lineage graph.
+- **Transformations** (`map`, `filter`, `flatMap`) are lazy and build a lineage graph.
 - **Actions** (`collect`, `count`, `take`, `saveAsTextFile`) trigger execution.
 - If a partition is lost, Spark recomputes it from the lineage.
-- **Pair RDDs** hold `(key, value)` tuples and unlock `reduceByKey`, `groupByKey`,
-  `join` and `sortByKey`.
-- Shuffles happen for wide operations, just like DataFrames.
+- **Pair RDDs** hold `(key, value)` tuples and unlock `reduceByKey`, `groupByKey`, `join` and `sortByKey`.
 
-## PySpark syntax
+## Code
 
-```python
-sc = spark.sparkContext
-
-rdd = sc.parallelize([1, 2, 3])
-rdd = sc.textFile(path)
-
-rdd.map(lambda x: x + 1)
-rdd.filter(lambda x: x > 1)
-rdd.flatMap(lambda line: line.split(" "))
-rdd.distinct()
-rdd.take(5)
-rdd.count()
-
-pairs = rdd.map(lambda x: (x % 2, x))
-pairs.reduceByKey(lambda a, b: a + b)
-pairs.groupByKey()
-```
-
-## Commonly used code
+The input is three lines of text.
 
 ```python
 sc = spark.sparkContext
@@ -94,27 +48,15 @@ df = spark.createDataFrame(word_counts, ["word", "count"])
 df.orderBy("count", ascending=False).show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Gets the `SparkContext` that creates and runs RDDs. |
 | 3 | Creates an RDD from a local Python list of lines. |
-| 6 | Splits each line into words and flattens the lists into one RDD (`flatMap`). |
-| 7 | Turns each word into a `(word, 1)` pair. |
-| 8 | Shuffles pairs by key and sums the values for each word (`reduceByKey`). |
+| 5-9 | Splits each line into words, turns each word into a pair, and sums per word with `reduceByKey`. |
 | 11 | Collects the small result to the driver for printing. |
-| 14–15 | Converts the pair RDD back to a DataFrame and shows it sorted by count. |
+| 13-15 | Converts the pair RDD back to a DataFrame and shows it sorted by count. |
 
-## Sample input
-
-```text
-spark is fast
-spark is fun
-python is flexible
-```
-
-## Expected output
+Expected output:
 
 ```output
 [('spark', 2), ('is', 3), ('fast', 1), ('fun', 1), ('python', 1), ('flexible', 1)]
@@ -136,27 +78,9 @@ python is flexible
 - **`collect()` on a huge RDD**: it moves everything to the driver.
 - **`groupByKey` for aggregation**: it shuffles all values. Use `reduceByKey`.
 - **Forgetting RDDs are lazy**: nothing runs until an action.
-- **Expecting a stable order**: partitions have no guaranteed order. Sort explicitly.
-- **Mixing RDDs and DataFrames constantly**: conversions lose schema and add overhead.
-- **Using RDDs where DataFrames fit**: you lose Catalyst and codegen.
+- **Using RDDs where DataFrames fit**: you lose Catalyst and codegen, and RDD APIs do not work on Spark Connect.
 
-## Performance tips
-
-- Prefer DataFrames for structured data.
-- Use `reduceByKey` (map-side combine) over `groupByKey`.
-- Use `mapPartitions` when you need to initialize something once per partition.
-- Cache an RDD only when it is reused, and unpersist afterwards.
-- Filter before shuffles, and control partitions with `repartition` or `coalesce`.
-
-## Interview questions
-
-1. What is an RDD and what does "resilient" mean?
-2. Difference between a transformation and an action?
-3. Why is `reduceByKey` better than `groupByKey`?
-4. What is a pair RDD?
-5. When would you still choose an RDD over a DataFrame?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -179,8 +103,6 @@ python is flexible
 
 ## Summary
 
-RDDs are Spark's low-level distributed collection: lazy transformations, actions that
-trigger work, and lineage for recovery. Use pair RDDs with `reduceByKey`, avoid
-`groupByKey`, and prefer DataFrames for structured data.
+RDDs are Spark's low-level distributed collection: lazy transformations, actions that trigger work, and lineage for recovery. Use pair RDDs with `reduceByKey`, avoid `groupByKey`, and prefer DataFrames for structured data.
 
-See also [Transformations vs Actions](../03-spark-architecture/transformations-vs-actions.html) — for which RDD operations are lazy and which trigger work.
+See also [Transformations vs Actions](../03-spark-architecture/transformations-vs-actions.html).

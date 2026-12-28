@@ -8,71 +8,31 @@ tags: [project, production, data-quality, etl]
 
 ## What is it?
 
-A production-shaped ETL job rather than a script:
-
-- configuration in a dataclass, not hardcoded paths
-- data-quality rules with reasons
-- bad rows quarantined, good rows continue
-- a quarantine-rate threshold that fails the run
-- structured logging and a metrics dict
-- partitioned, idempotent warehouse output
+A production-shaped ETL job rather than a script: config in a dataclass, data-quality rules with reasons, bad rows quarantined while good rows continue, a quarantine-rate threshold that fails the run, structured logging and metrics.
 
 **Requirements**
 
 - Read orders from CSV and customers from JSON.
-- Validate every order:
-  - `order_id` is not null
-  - `amount` is not null and greater than zero
-  - `status` is one of `paid`, `pending`, `cancelled`
-  - `customer_id` exists in the customer table
-- Write invalid rows to a quarantine path with a `reason` column.
-- Fail the run when the quarantine rate exceeds a configurable limit.
-- Build a daily summary: orders, revenue, distinct customers.
-- Write the summary to Parquet partitioned by date.
-- Log counts and metrics; return them for tests.
+- Validate each order: `order_id` not null, `amount` not null and positive, `status` in `paid`, `pending`, `cancelled`, and `customer_id` present in customers.
+- Quarantine invalid rows with a `reason` column, and fail the run when the quarantine rate exceeds a configurable limit.
+- Build a daily summary (orders, revenue, distinct customers), write it to Parquet partitioned by date, and log and return counts and metrics.
 
-## Why do we need it?
+## Example
 
-A job that only works on clean data is a demo. Real pipelines receive negative amounts,
-unknown keys, null statuses and malformed rows every day. The production question is what
-happens then: crash everything, silently drop rows, or quarantine the bad ones and keep
-going with a visible metric? This project implements the third option, plus a guard that
-stops the run when the input is too broken to trust.
-
-## A simple real-world example
-
-A nightly orders feed has six rows. One has a negative amount from a refund bug. The job
-quarantines that row, processes the other five, and reports 16.7% quarantined. If the next
-feed were 60% broken, the job would fail loudly instead of writing a half-empty warehouse
-table that dashboards would silently trust.
+A nightly orders feed has six rows, one with a negative amount from a refund bug. The job quarantines that row, processes the other five and reports 16.7% quarantined; if a feed were 60% broken it would fail loudly instead of writing a half-empty table dashboards silently trust.
 
 ## How it works
 
-1. Read the sources.
-2. Join the dimension.
-3. Compute a `reason` string per row.
-4. Split good and bad.
-5. Measure the bad rate and enforce the threshold.
-6. Aggregate the good rows.
-7. Write the warehouse and the quarantine.
-8. Log and return metrics.
+1. Read the sources and left join customers.
+2. Compute a `reason` string per row, then split good and bad.
+3. Measure the bad rate and enforce the threshold.
+4. Aggregate the good rows, write warehouse and quarantine, then log and return metrics.
 
 ```diagram
 {"name": "etl-pipeline", "caption": "Extract, validate and split, load the good rows, quarantine the rest, and report metrics.", "alt": "Orders and customers flowing through validation into warehouse and quarantine outputs"}
 ```
 
-## PySpark syntax
-
-```python
-df.join(dim, "customer_id", "left")
-F.when(cond, "reason").otherwise(...)
-F.concat_ws("; ", reason_a, reason_b)
-df.filter(F.col("reason") == "")
-df.groupBy("order_date").agg(F.count("*"), F.sum("amount"), F.countDistinct("customer_id"))
-df.write.mode("overwrite").partitionBy("order_date").parquet(path)
-```
-
-## Commonly used code
+## Code
 
 ```python
 import logging
@@ -191,50 +151,29 @@ with tempfile.TemporaryDirectory() as tmp:
     print("warehouse rows:", spark.read.parquet(warehouse_path).count())
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 1–8 | Imports logging, paths, dataclasses and Spark functions; creates a logger. |
+| 1-4, 6, 8 | Imports logging, paths, dataclasses and Spark functions; creates a logger. |
 | 10 | The allowed status values, in one place. |
-| 13–19 | Configuration object with paths and the failure threshold. |
+| 13-19 | Configuration object with paths and the failure threshold. |
 | 22 | The whole pipeline as a testable function. |
-| 23–24 | Reads orders and customers; only needed customer columns. |
-| 26–28 | Counts input and rejects an empty feed. |
+| 23-24 | Reads orders and customers; only the needed customer columns. |
+| 26-28 | Counts input and rejects an empty feed. |
 | 30 | Left join keeps every order even when the customer is unknown. |
-| 32–41 | Adds one `reason` column built from all failed rules. |
-| 36–39 | Each `when` appends a message only when its rule fails. |
-| 43–46 | Splits valid and invalid rows; the bad ones keep the reason. |
-| 48–53 | Measures the quarantine rate and logs it. |
-| 55–59 | Enforces the threshold: writes quarantine, then fails the run. |
-| 61–69 | Daily summary: order count, revenue, distinct customers. |
-| 71–72 | Writes partitioned warehouse data and the quarantine table. |
-| 74–81 | Builds metrics, logs them, returns the outputs. |
+| 32-41 | Adds one `reason` column built from all failed rules. |
+| 43-46 | Splits valid and invalid rows; the bad ones keep the reason. |
+| 48-53 | Measures the quarantine rate and logs it. |
+| 55-59 | Enforces the threshold: writes quarantine, then fails the run. |
+| 61-69 | Daily summary: order count, revenue and distinct customers. |
+| 71-72 | Writes partitioned warehouse data and the quarantine table. |
+| 74-81 | Builds metrics, logs them and returns the outputs. |
 | 84 | Configures logging for the demo. |
-| 86–90 | Temporary directory and four paths. |
-| 92–101 | Writes the orders CSV with one bad row. |
-| 102–107 | Writes the customers JSON. |
-| 109–114 | Runs the pipeline, shows results, prints metrics and a read-back count. |
+| 86-90 | Temporary directory and four paths. |
+| 92-101 | Writes the orders CSV with one bad row. |
+| 102-107 | Writes the customers JSON. |
+| 109-114 | Runs the pipeline, shows results, prints metrics and a read-back count. |
 
-## Sample input
-
-```text
-orders.csv
-order_id,customer_id,amount,status,order_date
-1,C-1,120.5,paid,2024-01-05
-2,C-2,80.0,pending,2024-01-05
-3,C-1,-10.0,paid,2024-01-05
-4,C-2,45.0,paid,2024-01-06
-5,C-3,30.0,cancelled,2024-01-06
-6,C-1,25.0,paid,2024-01-06
-
-customers.json
-{"customer_id": "C-1", "name": "Ada", "city": "Paris"}
-{"customer_id": "C-2", "name": "Grace", "city": "London"}
-{"customer_id": "C-3", "name": "Alan", "city": "Rome"}
-```
-
-## Expected output
+Expected output:
 
 ```output
 INFO orders_etl: validated 6 rows: 5 good, 1 quarantined (16.7%)
@@ -256,61 +195,12 @@ warehouse rows: 2
 
 ## Common mistakes
 
-- **Silently dropping bad rows.** No one notices until a dashboard is wrong. Quarantine and count.
-- **Failing on the first bad row.** One malformed order should not stop the whole batch unless the rate is unacceptable.
-- **Non-idempotent writes.** Use overwrite or a merge keyed by the run.
-- **Raising after writing half the output.** Decide the order: validate, then write.
-- **No metrics or logs.** You cannot alert on what you do not measure.
-- **Using `inferSchema` for production inputs.** Declare the schema.
-- **Hardcoded paths.** Configuration belongs in the config object or environment.
-- **Logging PII.** Never log full customer rows.
-- **Testing only the happy path.** The failure branch needs a test too.
+- Silently dropping bad rows so no one notices until a dashboard is wrong; quarantine and count.
+- Using `inferSchema` for production inputs instead of declaring a schema.
+- Hardcoding paths instead of using the config object.
+- Raising after writing half the output; validate first, then write.
 
-## Performance tips
-
-- Validate in a single pass: one `withColumn` chain, not one job per rule.
-- Avoid calling `count()` repeatedly; reuse cached small results if needed.
-- Broadcast the customer dimension when it is small.
-- Filter and select before aggregations.
-- Keep partitions around 128 MB and avoid a single output file.
-- Partition the warehouse by a column used in filters.
-- Write quarantine data only when it exists or matters; it is usually small.
-
-## Interview questions
-
-**1. What makes a pipeline "production-ready"?**
-
-Idempotency, configuration, data-quality checks, metrics and logs, a clear failure policy, tests for success and failure, and a documented recovery path. Code that runs is only the start.
-
-**2. Quarantine vs fail-fast?**
-
-Quarantine when individual bad rows are expected and can be isolated; fail when the batch is untrustworthy as a whole. The threshold combines both: quarantine up to a limit, fail beyond it.
-
-**3. How do you make the run idempotent?**
-
-Overwrite the affected partitions or merge on a key, and derive output only from the input. A retry must not double the data.
-
-**4. What metrics would you emit?**
-
-Rows read, good, quarantined, quarantine rate, revenue, distinct customers, duration, and the output partition count. Alert on the rate and on row-count anomalies.
-
-**5. How do you handle schema evolution?**
-
-Declare a schema, allow expected new columns, quarantine rows that do not fit, and version the contract. Silent inference hides breakage.
-
-**6. Where should validation live?**
-
-In the pipeline at the boundary, close to ingestion, so every downstream table receives trusted data. Some teams also add warehouse-level tests as a second net.
-
-**7. How do you recover after a failure?**
-
-The run should be retryable. Check the quarantine output and logs, fix the source or the rule, and rerun the same date; idempotent writes make the retry safe.
-
-**8. Why return metrics instead of only logging them?**
-
-Tests can assert them, and an orchestrator can push them to a monitoring system. Logging is for humans; metrics are for automation.
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -331,6 +221,7 @@ Tests can assert them, and an orchestrator can push them to a monitoring system.
 }
 ```
 
+Tests for the pipeline (assuming `EtlConfig` and `run_etl` live in `production_etl.py`):
 
 ```python
 import pytest
@@ -394,6 +285,6 @@ Run with `pytest -q`. Then add a rule for duplicate `order_id` and a test for an
 
 ## Summary
 
-A production ETL job is a contract: typed input, explicit rules, visible failures, idempotent output and measurable results. The quarantine pattern keeps one bad row from stopping the batch while the threshold stops a bad batch from poisoning the warehouse. This project is the template you can extend with scheduling, alerts and real storage.
+A production ETL job is a contract: typed input, explicit rules, visible failures, idempotent output and measurable results. The quarantine pattern protects the batch from one bad row, and the threshold protects the warehouse from a bad batch.
 
 See also [End-to-end mini pipeline](../../cookbook.html#k-014) — to run a complete miniature pipeline.

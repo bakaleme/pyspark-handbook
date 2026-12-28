@@ -19,28 +19,11 @@ chapters:
 
 ## What is it?
 
-- A **narrow transformation** processes each input partition into at most one output
-  partition. No data moves between partitions.
-- A **wide transformation** needs data from many input partitions to build each output
-  partition. It triggers a **shuffle**.
+A **narrow transformation** processes each input partition into at most one output partition, so no data moves between partitions. A **wide transformation** needs data from many input partitions to build each output partition and triggers a **shuffle**.
 
-```text
-narrow:  partition → partition
-wide:    many partitions → many partitions
-```
+## Example
 
-## Why do we need it?
-
-Wide transformations are where most Spark time and memory go. They write shuffle files,
-move data over the network and create stage boundaries. If you can turn a wide operation
-into a narrow one, or shrink the data before the shuffle, the job gets dramatically faster.
-
-## A simple real-world example
-
-A classroom of exam sheets:
-
-- grading each student's sheet is narrow: one teacher handles one sheet start to finish.
-- ranking all students requires collecting every score in one place: that is wide.
+Grading each student's exam sheet is narrow: one teacher handles one sheet start to finish. Ranking all students requires collecting every score in one place, which is wide.
 
 ## How it works
 
@@ -55,24 +38,11 @@ A classroom of exam sheets:
 {"name": "narrow-wide", "caption": "Narrow transformations stay within a partition; wide transformations exchange data across partitions.", "alt": "Narrow operations keeping data local versus wide operations shuffling it"}
 ```
 
-Because narrow steps can be pipelined, Spark runs `filter → select → withColumn` in one
-stage, task by task. A wide step forces the upstream stage to finish first.
+Narrow steps pipeline together, so `filter → select → withColumn` runs in one stage, task by task. A wide step forces the upstream stage to finish first. A broadcast join sends the small table to every partition, avoiding the big shuffle.
 
-A broadcast join is special: the small table is sent to every partition, so each partition
-can join locally. That avoids the big shuffle.
+## Code
 
-## PySpark syntax
-
-```python
-# narrow chain
-clean = df.filter(df.amount > 0).select("order_id", "amount")
-
-# wide operations
-by_customer = clean.groupBy("customer_id").sum("amount")
-ranked = clean.orderBy(clean.amount.desc())
-```
-
-## Commonly used code
+Input: `data/orders.csv` with columns `order_id` and `amount`.
 
 ```python
 orders = spark.read.csv("data/orders.csv", header=True, inferSchema=True)
@@ -81,8 +51,6 @@ wide = narrow.groupBy("order_id").sum("amount")
 wide.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Reads the orders file. |
@@ -90,16 +58,7 @@ wide.show()
 | 3 | Groups by order id; this is wide and needs a shuffle. |
 | 4 | Prints the result, triggering the job. |
 
-## Sample input
-
-```text
-order_id,amount
-1,120.0
-1,30.0
-2,80.0
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+-----------+
@@ -112,29 +71,12 @@ order_id,amount
 
 ## Common mistakes
 
-- **Assuming every join is wide**: broadcast joins avoid the big shuffle.
-- **Filtering after a wide step**: filter before `groupBy` to shuffle less data.
-- **Using `distinct()` casually**: it is a wide operation with a shuffle.
-- **Ignoring stage boundaries**: a wide step ends the stage and waits for all tasks.
-- **Repartitioning before an already-wide step**: it adds a second shuffle.
+- **Assuming every join is wide.** Broadcast joins avoid the big shuffle.
+- **Filtering after a wide step.** Filter before `groupBy` to shuffle less data.
+- **Using `distinct()` casually.** It is a wide operation with a shuffle.
+- **Repartitioning before an already-wide step.** It adds a second shuffle.
 
-## Performance tips
-
-- Filter and select before wide operations.
-- Pre-aggregate on the map side (Spark does this for many aggregates).
-- Use broadcast joins for small dimension tables.
-- Reduce shuffle partitions when the shuffled data is small.
-- Watch skew: one hot key can dominate a wide stage.
-
-## Interview questions
-
-1. What defines a narrow transformation?
-2. Give three wide transformations.
-3. Why does a wide transformation create a stage boundary?
-4. How can a join avoid a shuffle?
-5. How would you reduce the cost of a `groupBy`?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -157,8 +99,6 @@ order_id,amount
 
 ## Summary
 
-Narrow transformations keep each partition independent and pipeline together. Wide
-transformations move data across partitions, cost a shuffle and start a new stage. Shrink
-data with narrow operations first, and prefer broadcast joins when one side is small.
+Narrow transformations keep each partition independent and pipeline together. Wide transformations move data across partitions, cost a shuffle and start a new stage. Shrink data with narrow operations first, and prefer broadcast joins when one side is small.
 
 See also [Shuffle](shuffle.html) — for the wide exchange that moves data between stages.

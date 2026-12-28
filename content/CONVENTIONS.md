@@ -4,24 +4,35 @@ These rules keep 120+ lessons and 150+ examples consistent and avoid duplicated 
 
 ## Lesson files
 
+Short, teacher-style notes. One idea per lesson. If a section feels like filler, cut it.
+
 - Path: `content/lessons/<module-slug>/<NN>-<slug>.md` with zero-padded numbering.
 - Frontmatter keys: `title`, `summary`, `minutes`, `level`, `tags`, optional `video`,
-  `videoCaption`. Do not invent extra keys.
-- Sections, in order, using these exact `##` headings:
-  `What is it?`, `Why do we need it?`, `A simple real-world example`, `How it works`,
-  `PySpark syntax`, `Commonly used code`, `Line-by-line explanation`, `Sample input`,
-  `Expected output`, `Common mistakes`, `Performance tips`, `Interview questions`,
-  `Practice exercises`, `Summary`.
-- The "video or diagram" slot goes directly after `## How it works`, as either a
-  ` ```diagram ` block or a `.concept-figure` HTML figure. Do not add an extra section
-  heading for it.
-- Keep explanations short and plain. Sentences under 20 words where possible.
+  `videoCaption`, `chapters`. Do not invent extra keys.
+- Sections, in order, using these exact `##` headings (and no others):
+  `What is it?`, `Example`, `How it works`, `Code`, `Common mistakes`, `Practice`,
+  `Summary`.
+- `What is it?` — one to three short sentences in plain words. Define the term.
+- `Example` — one concrete, real-world situation (two sentences is enough).
+- `How it works` — a few short steps or bullets, plus an optional diagram/video slot.
+  The video (frontmatter `video:`) is placed here automatically at build time.
+- `Code` — one complete runnable example, followed by a `| Line | What it does |` table
+  explaining it line by line, and optionally its expected ` ```output ` block. No
+  "Sample input" heading: describe the input in one line before the code if needed.
+- `Common mistakes` — two to four short, concrete bullets.
+- `Practice` — exactly one ` ```quiz ` block and one ` ```exercise ` block.
+- `Summary` — one or two sentences the learner can remember.
+- Keep it short: at most 500 prose words per lesson (code and tables excluded).
+  `python3 scripts/check_lessons.py` enforces the format and length.
+- The diagram slot goes directly after `## How it works` (or inside it), as a
+  ` ```diagram ` block or a `.concept-figure` HTML figure.
 - Never write "TODO", "coming soon", "placeholder", "lorem ipsum" or empty sections.
+- Keep the quiz and exercise blocks that already exist (same JSON) when editing a lesson.
+  Keep the frontmatter, video and diagram blocks unless something is clearly wrong.
 
-### Line-by-line explanation
+### Line-by-line table
 
-Explain the immediately preceding code block by line number, using a table.
-Do not re-paste the code:
+Explain the preceding code block by line number, using a table. Do not re-paste the code:
 
 ```markdown
 | Line | What it does |

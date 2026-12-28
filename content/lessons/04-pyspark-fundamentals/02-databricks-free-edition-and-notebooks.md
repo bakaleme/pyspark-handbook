@@ -8,35 +8,11 @@ tags: [databricks, notebooks, unity-catalog, serverless]
 
 ## What is it?
 
-**Databricks Free Edition** is the current no-cost way to learn Spark in a browser. The older Databricks Community Edition was retired in 2025. Free Edition at `databricks.com/try-databricks` is its replacement.
+**Databricks Free Edition** is the current no-cost way to learn Spark in a browser, replacing the retired Community Edition in 2025. Notebooks run on serverless compute and read files from Unity Catalog Volumes.
 
-Open a notebook and start coding. There is no cluster to create and no two-hour timeout.
+## Example
 
-1. Write Python cells or SQL cells.
-2. Run them on **serverless compute**.
-3. Read and write files in **Unity Catalog Volumes**.
-4. Save tables with Unity Catalog names such as `workspace.default.orders`.
-
-Databricks Runtime 19 runs Apache Spark 4.3.0. Delta Lake is the default table format.
-
-## Why do we need it?
-
-Old tutorials show a workflow that no longer exists. They tell you to start a personal cluster, wait for it, and upload files to `/FileStore/tables/`.
-
-On serverless compute, that cluster will never start. The `/FileStore` folder and `dbutils.fs.mount` are deprecated and restricted.
-
-Free Edition also matches how paid workspaces work in 2026. You learn the same Unity Catalog names and Volume paths from day one.
-
-## A simple real-world example
-
-You join a team that uses Databricks. A senior engineer asks you to explore yesterday's orders file:
-
-- open a notebook (no cluster start, no waiting),
-- read `/Volumes/workspace/default/raw/orders.csv`,
-- filter paid orders of 100 or more,
-- save the result as `workspace.default.paid_orders`.
-
-The same code also runs on your laptop if you point it at a local temp folder.
+A senior engineer asks you to explore yesterday's orders file in a Databricks notebook. Read `/Volumes/workspace/default/raw/orders.csv`, filter paid orders of 100 or more, and save the result as `workspace.default.paid_orders`.
 
 ## How it works
 
@@ -46,50 +22,13 @@ The same code also runs on your laptop if you point it at a local temp folder.
   <figcaption>Serverless compute runs the notebook; Unity Catalog owns the table names and the Volume paths.</figcaption>
 </figure>
 
-Three names matter on Free Edition:
-
-- **Catalog, schema, table.** Names have three parts: `workspace.default.orders`. Older two-part names such as `my_db.orders` belong to the retired Hive metastore style.
+- **Catalog, schema, table.** Unity Catalog names have three parts: `workspace.default.orders`. Two-part Hive-style names are retired.
 - **Volumes.** Files live under `/Volumes/<catalog>/<schema>/<volume>/`, for example `/Volumes/workspace/default/raw/orders.csv`.
-- **Serverless compute.** Databricks starts and scales compute for each run. You do not pick workers or memory.
+- **Serverless compute.** Databricks starts and scales compute for each run; you do not create clusters or pick workers.
 
-Free Edition is for learning. It allows Python and SQL notebooks on serverless compute, with a daily fair-use quota. It does not offer custom clusters or external cloud buckets.
+Databricks Runtime 19 runs Apache Spark 4.3.0, with Delta Lake as the default table format. Free Edition is for learning, with a daily fair-use quota and no custom clusters or external cloud buckets.
 
-## PySpark syntax
-
-Databricks notebooks use magic commands at the start of a cell:
-
-```text
-%md
-# Orders exploration
-```
-
-```sql
--- %sql cell: this runs SQL, not Python
-SELECT * FROM workspace.default.orders WHERE amount >= 100
-```
-
-```python
-from pyspark.sql import functions as F
-
-# Databricks only: display() renders an interactive table in the notebook.
-# Portable code everywhere uses df.show() instead.
-paid = df.filter(F.col("amount") >= 100)
-paid.show()
-```
-
-Save a Unity Catalog table with a three-part name:
-
-```python
-paid.write.mode("overwrite").saveAsTable("workspace.default.paid_orders")
-```
-
-Read a file from a Volume:
-
-```python
-df = spark.read.option("header", True).csv("/Volumes/workspace/default/raw/orders.csv")
-```
-
-## Commonly used code
+## Code
 
 This code runs locally with a temp folder. On Databricks, swap the temp path for the Volume path in the comment.
 
@@ -116,10 +55,6 @@ loaded.filter(F.col("amount") >= 100).orderBy("order_id").show()
 # Portable scripts everywhere: loaded.show() above always works.
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports `os` to build file paths. |
@@ -139,16 +74,7 @@ Blank lines are not listed.
 | 19 | Comments the Databricks-only `display()` alternative. |
 | 20 | Comments that `show()` is the portable choice. |
 
-## Sample input
-
-```text
-order_id | customer_id | amount | status
-1        | 101         | 150.0  | paid
-2        | 102         | 50.0   | pending
-3        | 101         | 200.0  | paid
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+-----------+------+------+
@@ -161,29 +87,12 @@ order_id | customer_id | amount | status
 
 ## Common mistakes
 
-- **Looking for Community Edition.** It was retired in 2025. Use Free Edition instead.
-- **Creating a cluster first.** Serverless compute starts automatically. There is no cluster to create.
-- **Using `/FileStore/tables/` paths.** Use Unity Catalog Volumes on Databricks.
-- **Calling `dbutils.fs.mount`.** Mounts are deprecated and restricted on serverless compute.
-- **Using two-part table names.** Unity Catalog names need three parts, such as `workspace.default.orders`.
-- **Using `display()` in a local script.** `display()` exists only in Databricks notebooks. Use `show()`.
+- **Looking for Community Edition.** It was retired in 2025; use Free Edition instead.
+- **Creating a cluster first.** Serverless compute starts automatically.
+- **Using `/FileStore/tables/` or `dbutils.fs.mount`.** Both are deprecated on modern Databricks; use Unity Catalog Volumes.
+- **Using two-part table names or `display()` in a local script.** Names need three parts, and `display()` exists only in notebooks.
 
-## Performance tips
-
-- Serverless compute removes startup waiting, but the Free Edition daily quota is limited. Run small, filtered queries while learning.
-- Filter and aggregate before `show()`. Printing a whole table wastes compute.
-- Save tables as Delta by default on Databricks. Delta gives you history, time travel and better performance than raw CSV.
-- Keep file paths in one variable. Swapping a temp path for a Volume path is then a one-line change.
-
-## Interview questions
-
-1. What replaced Databricks Community Edition, and what compute does it use?
-2. What does the three-part name `workspace.default.orders` mean?
-3. Where do files live on a modern Databricks workspace? Name one full path.
-4. Why should you avoid `/FileStore/tables/` and `dbutils.fs.mount` today?
-5. What is the difference between `display(df)` and `df.show()`?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -206,4 +115,4 @@ order_id | customer_id | amount | status
 
 ## Summary
 
-Databricks Free Edition replaces retired Community Edition with serverless Spark 4.3.0 notebooks. Use three-part Unity Catalog names and Volume paths, not `/FileStore` or mounts. Keep code portable with `show()` and local temp paths, then swap in the Volume path on Databricks. Preferring a local machine first? Start with [Installation and setup](installation-and-setup.html), then come back here for the browser path.
+Databricks Free Edition replaces retired Community Edition with serverless Spark 4.3.0 notebooks. Use three-part Unity Catalog names and Volume paths, not `/FileStore` or mounts, and keep code portable with `show()` and a swappable path variable. Preferring a local machine first? Start with [Installation and setup](installation-and-setup.html), then come back here for the browser path.

@@ -21,36 +21,11 @@ chapters:
 
 ## What is it?
 
-A **watermark** is a moving threshold based on event time:
+A **watermark** is a moving threshold based on event time: `watermark = max event time seen so far - allowed delay`. Rows and state older than the watermark are considered too late and are dropped or cleaned up.
 
-```text
-watermark = max event time seen so far - allowed delay
-```
+## Example
 
-```python
-events.withWatermark("event_time", "10 minutes")
-```
-
-Rows and state older than the watermark are considered "too late" and are dropped or
-cleaned up.
-
-## Why do we need it?
-
-Streaming aggregations keep state forever unless something bounds them. A window per
-minute over a year is millions of windows. Memory grows without limit.
-
-A watermark tells Spark how late data may arrive, so it knows when a window is final and
-can release its state. It also lets `append` output mode emit a window only once it is
-complete.
-
-## A simple real-world example
-
-Sensors send readings with an `event_time`. Network delays mean a reading from 10:05 may
-arrive at 10:12. With a 10-minute watermark:
-
-- A reading up to 10 minutes late still updates its window.
-- State for windows older than the watermark is freed.
-- In append mode, a window is emitted after the watermark passes its end.
+Sensors send readings with an `event_time`, and network delays mean a reading from 10:05 may arrive at 10:12. With a 10-minute watermark, a reading up to 10 minutes late still updates its window, state for windows older than the watermark is freed, and in append mode a window is emitted after the watermark passes its end.
 
 ## How it works
 
@@ -64,30 +39,17 @@ watermark (delay 10m) ──────────▲
 events before 10:15 are dropped from state in append mode
 ```
 
-- Event time comes from the data. Processing time is when Spark sees it.
+- Event time comes from the data; processing time is when Spark sees it.
 - The watermark follows the maximum event time, not the clock.
 - In `append` mode, a window is output once the watermark passes its end.
 - In `update` mode, results are emitted as they change; state is still cleaned.
 - In `complete` mode, the whole result is kept; the watermark does not bound the output.
-- Stream-stream joins maintain a watermark on each side.
-- `dropDuplicatesWithinWatermark` deduplicates with bounded state.
-- **Spark 4.3:** Incremental state cleanup for streaming `dropDuplicates` reduces retained state, and a watermark restart correctness fix (`SPARK-59315`) keeps resumed queries correct.
+- Stream-stream joins maintain a watermark on each side, and `dropDuplicatesWithinWatermark` deduplicates with bounded state.
+- Spark 4.3 adds incremental state cleanup for streaming `dropDuplicates` and a watermark restart correctness fix (`SPARK-59315`).
 
-## PySpark syntax
+## Code
 
-```python
-events = events.withWatermark("event_time", "10 minutes")
-
-windowed = (
-    events.groupBy(F.window("event_time", "5 minutes"), "event_type")
-          .count()
-)
-
-deduped = events.withWatermark("event_time", "1 hour") \
-                 .dropDuplicatesWithinWatermark(["event_id"])
-```
-
-## Commonly used code
+The input is a CSV folder with three events at different event times.
 
 ```python
 import os
@@ -129,25 +91,16 @@ query = (
 query.awaitTermination()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 16–21 | Reads events as a stream with a typed `event_time` column. |
-| 24 | Allows 10 minutes of lateness and tracks the watermark. |
-| 25 | Groups into 5-minute windows per event type and counts. |
-| 29–36 | Writes updates to the console, checkpointing state via `checkpointLocation` on line 33. |
+| 1-3 | Imports `os`, `tempfile` and the functions module as `F`. |
+| 5-8 | Creates a temporary directory and the input and checkpoint paths. |
+| 10-14 | Writes a small CSV file with three events. |
+| 16-21 | Reads the events as a stream with a typed `event_time` column. |
+| 23-27 | Allows 10 minutes of lateness, groups into 5-minute windows per event type, and counts. |
+| 29-37 | Writes updates to the console with a checkpoint and waits for the query to finish. |
 
-## Sample input
-
-```text
-event_id,event_type,event_time
-1,view,2024-01-15 10:00:00
-2,buy,2024-01-15 10:04:00
-3,view,2024-01-15 10:09:00
-```
-
-## Expected output
+Expected output:
 
 ```output
 +-------------------+----------+-----+
@@ -164,28 +117,9 @@ event_id,event_type,event_time
 - **Watermarking a non-timestamp column**: Spark rejects or cannot use it.
 - **Expecting `complete` mode to drop old rows**: it keeps the full result.
 - **A watermark shorter than real lateness**: late data is silently dropped.
-- **A watermark much longer than needed**: state grows and windows stay open.
-- **Using processing time instead of event time**: late data is misjudged.
-- **Forgetting watermarks in stream-stream joins**: state grows forever.
-- **Deduplicating without a watermark**: state grows with every key seen.
+- **Forgetting watermarks in stream-stream joins or deduplication**: state grows forever.
 
-## Performance tips
-
-- Set the watermark from measured lateness, not a guess.
-- Use `append` mode when you only need final windows.
-- Keep window size and delay in a sensible ratio.
-- Monitor state size and late-input metrics in the query progress.
-- Deduplicate with `dropDuplicatesWithinWatermark` for bounded state.
-
-## Interview questions
-
-1. How is the watermark computed?
-2. What happens to data older than the watermark?
-3. Why does `append` mode require a watermark for aggregations?
-4. Does a watermark affect `complete` output mode?
-5. How do watermarks help deduplication?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -208,8 +142,6 @@ event_id,event_type,event_time
 
 ## Summary
 
-Watermarks bound lateness and state using event time. They let windows close, enable
-append output for aggregations, and keep deduplication and joins finite. Choose the delay
-from measured lateness, and remember that complete mode keeps everything.
+Watermarks bound lateness and state using event time. They let windows close, enable append output for aggregations, and keep deduplication and joins finite. Choose the delay from measured lateness, and remember that complete mode keeps everything.
 
-See also [Structured Streaming](structured-streaming.html) — for the streaming queries watermarks bound.
+See also [Structured Streaming](structured-streaming.html).

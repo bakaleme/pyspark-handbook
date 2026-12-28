@@ -8,75 +8,21 @@ tags: [spark, production, schema, evolution, parquet, compatibility]
 
 ## What is it?
 
-**Schema evolution** is how a pipeline reacts when a source schema changes:
+**Schema evolution** is how a pipeline reacts when a source schema changes: a new column appears, a column disappears, a type changes, or a column is renamed.
 
-- A new column appears.
-- A column disappears.
-- A type changes (`int` to `long`, `string` to `decimal`).
-- A column is renamed.
+## Example
 
-```python
-spark.read.option("mergeSchema", "true").parquet(path)
-v1.unionByName(v2, allowMissingColumns=True)
-```
-
-## Why do we need it?
-
-Sources change without warning. A new field is added to an API. A numeric id grows past
-the integer limit. A partner renames `customer` to `customer_id`.
-
-Without a plan, a pipeline either fails at 2 a.m. or, worse, keeps running with nulls in
-a renamed column.
-
-## A simple real-world example
-
-An orders export adds a `discount` column. The old Parquet files do not have it. A read
-without `mergeSchema` uses one file's schema, so `discount` may be missing or null for
-old data. A read with `mergeSchema` returns `discount` for all rows, null where absent.
-
-Later, a column is renamed. `unionByName` with `allowMissingColumns=True` keeps the
-pipeline running while the team migrates.
+An orders export adds a `discount` column that older Parquet files do not have. Reading without `mergeSchema` may miss it or show nulls; reading with `mergeSchema` returns `discount` for all rows, null where absent. Later, `unionByName` with `allowMissingColumns=True` keeps the pipeline running while a renamed column is migrated.
 
 ## How it works
 
-```text
-v1 schema: id, name          v2 schema: id, name, city
-        │                            │
-        └──────── mergeSchema ───────┘
-                     │
-                     ▼
-          id, name, city  (city null for v1 rows)
-
-rename:  old_name ──▶ canonical_name
-type:    int ──▶ bigint ──▶ decimal (widen, never silently narrow)
-```
-
-- Parquet stores one schema per file. `mergeSchema` reads every footer and unions the
-  fields.
-- `spark.sql.parquet.mergeSchema` can enable it globally (default false).
-- `unionByName(..., allowMissingColumns=True)` aligns by name and fills missing columns
-  with null.
+- Parquet stores one schema per file. `mergeSchema` reads every footer and unions the fields; `spark.sql.parquet.mergeSchema` can enable it globally (default false).
+- `unionByName(..., allowMissingColumns=True)` aligns by name and fills missing columns with null.
 - A **schema contract** declares the canonical schema; incoming data is cast to it.
-- Incompatible changes (type narrowing, rename) need a migration, not a merge.
+- Incompatible changes such as type narrowing or renames need a migration, not a merge.
+- `mergeSchema` reads every file footer, so on huge tables prefer a canonical schema and cast on read.
 
-## PySpark syntax
-
-```python
-spark.read.option("mergeSchema", "true").parquet(path)
-
-df1.unionByName(df2, allowMissingColumns=True)
-
-from pyspark.sql.types import StructType
-def align(df, schema: StructType):
-    for field in schema.fields:
-        if field.name in df.columns:
-            df = df.withColumn(field.name, F.col(field.name).cast(field.dataType))
-        else:
-            df = df.withColumn(field.name, F.lit(None).cast(field.dataType))
-    return df.select([field.name for field in schema.fields])
-```
-
-## Commonly used code
+## Code
 
 ```python
 import os
@@ -100,26 +46,16 @@ aligned = v1.unionByName(v2, allowMissingColumns=True)
 aligned.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 10 | Writes files with the first schema. |
-| 11 | Adds files with an extra column. |
-| 14 | Reads all footers and unions the fields into one schema with `mergeSchema`. |
-| 18 | Aligns the two in-memory DataFrames by name, filling missing columns with null. |
+| 1-2 | Imports path helpers. |
+| 4-5 | Creates a temporary directory and an output path. |
+| 7-8 | Creates two DataFrames with different schemas. |
+| 10-11 | Writes files with the first schema, then appends files with an extra column. |
+| 14-16 | Reads all file footers with `mergeSchema`, prints the merged columns and shows the rows. |
+| 18-19 | Aligns the two in-memory DataFrames by name, filling missing columns with null. |
 
-## Sample input
-
-```text
-v1: id, name
-    1, Ada
-
-v2: id, name, city
-    2, Grace, NYC
-```
-
-## Expected output
+Expected output:
 
 ```output
 with merge: ['id', 'name', 'city']
@@ -140,30 +76,12 @@ with merge: ['id', 'name', 'city']
 
 ## Common mistakes
 
-- **Assuming `mergeSchema` is on by default**: it is false.
-- **Appending whatever schema arrives**: readers break later.
-- **Relying on column order**: `union` matches by position. Use `unionByName`.
-- **Silently narrowing types**: decimal to double loses precision.
-- **Dropping unknown columns without logging**: data disappears quietly.
-- **No schema contract**: every consumer guesses.
+- Assuming `mergeSchema` is on by default; it is false.
+- Relying on column order: `union` matches by position. Use `unionByName`.
+- Silently narrowing types, for example decimal to double, which loses precision.
+- Dropping unknown columns without logging, so data disappears quietly.
 
-## Performance tips
-
-- `mergeSchema` reads every file footer; it is slower on huge tables.
-- Prefer a canonical schema and cast on read.
-- Keep a schema version in the table or path.
-- Align columns once at ingestion, not in every downstream job.
-- Test with old and new files together.
-
-## Interview questions
-
-1. How does Parquet schema evolution work?
-2. Difference between `union` and `unionByName`?
-3. What does `allowMissingColumns` do?
-4. When is a schema change a migration instead of an evolution?
-5. How would you enforce a schema contract?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -186,8 +104,6 @@ with merge: ['id', 'name', 'city']
 
 ## Summary
 
-Schema evolution handles new, missing, renamed and retyped columns. Use `mergeSchema`
-for file unions, `unionByName` for DataFrames, and an explicit canonical schema for
-contracts. Treat incompatible changes as migrations.
+Schema evolution handles new, missing, renamed and retyped columns. Use `mergeSchema` for file unions, `unionByName` for DataFrames, and an explicit canonical schema for contracts. Treat incompatible changes as migrations.
 
 See also [Validate the incoming schema](../../cookbook.html#k-008) — to validate an incoming schema before trusting it.

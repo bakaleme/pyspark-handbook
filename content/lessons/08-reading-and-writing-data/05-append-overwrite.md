@@ -8,71 +8,20 @@ tags: [spark, data-sources, writing, append, overwrite, idempotency]
 
 ## What is it?
 
-`append` and `overwrite` are the two write modes you will use in almost every pipeline.
+`append` and `overwrite` are the two write modes used in almost every pipeline. Append adds new data next to old data and deletes nothing; overwrite replaces old data with new data. The mode decides whether a rerun duplicates rows or repairs them.
 
-- **Append** adds new data next to the old data. Nothing is deleted.
-- **Overwrite** replaces the old data with the new data.
+## Example
 
-The mode is not just a technical detail. It decides whether a rerun duplicates rows or
-repairs them.
-
-## Why do we need it?
-
-Different datasets have different lifecycles:
-
-- Events only grow. Append fits.
-- A "current state" table must reflect the latest snapshot. Overwrite fits.
-- A late-arriving day must be rebuilt. A partition overwrite fits.
-
-Using append for a snapshot duplicates rows on every run. Using overwrite for an event
-log deletes history. The wrong choice is silent and expensive.
-
-## A simple real-world example
-
-A shop has two outputs:
-
-- `event_log`: every page view, order and payment. It only grows.
-- `sales_today`: total sales per city for today. It is rebuilt each hour.
-
-The event log uses `append`. The sales snapshot uses `overwrite`. A late order for
-yesterday uses a partition overwrite for yesterday only.
+A shop has an `event_log` that only grows and a `sales_today` snapshot rebuilt each hour. The log appends, the snapshot overwrites, and a late order for yesterday uses a partition overwrite for yesterday only.
 
 ## How it works
 
-```text
-append                          overwrite
-path/                           path/
-  part-0001.parquet  (run 1)       part-0007.parquet  (new run)
-  part-0002.parquet  (run 2)     (old files deleted)
-  part-0003.parquet  (run 3)
+- On a file sink, append adds new files and readers see the union; overwrite deletes the target directory (or touched partitions) before writing.
+- On a table, append adds rows and overwrite replaces the content. `insertInto` matches columns by position; `saveAsTable` matches by name.
+- With `spark.sql.sources.partitionOverwriteMode=dynamic`, overwrite replaces only partitions present in the new DataFrame.
+- On Delta Lake in Unity Catalog, overwrites are atomic, and SQL `INSERT ... REPLACE WHERE` replaces only the matching rows or partitions.
 
-read = all files together       read = only the new files
-```
-
-- On a file sink, append adds new files. The reader sees the union of all files.
-- Overwrite deletes the target directory (or the touched partitions) before writing.
-- On a table, append adds rows and overwrite replaces the table content.
-- `insertInto` matches columns by position. `saveAsTable` matches by name.
-- With dynamic partition overwrite, `overwrite` only replaces partitions present in the
-  new DataFrame.
-- On Delta Lake in Unity Catalog, overwrites are atomic. SQL
-  `INSERT ... REPLACE WHERE ...` replaces only the matching rows or partitions.
-
-## PySpark syntax
-
-```python
-df.write.mode("append").parquet(path)
-df.write.mode("overwrite").parquet(path)
-
-df.write.mode("append").insertInto("analytics.events")
-df.write.mode("overwrite").saveAsTable("analytics.sales_snapshot")
-
-# replace only the days present in df
-spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")
-df.write.mode("overwrite").partitionBy("order_date").parquet(path)
-```
-
-## Commonly used code
+## Code
 
 ```python
 import os
@@ -88,33 +37,30 @@ batch2 = spark.createDataFrame([(3, "view")], ["event_id", "event_type"])
 batch1.write.mode("append").parquet(events_path)
 batch2.write.mode("append").parquet(events_path)
 
-# a snapshot is rebuilt, not grown
 batch1.write.mode("overwrite").parquet(snapshot_path)
 batch2.write.mode("overwrite").parquet(snapshot_path)
 
-spark.read.parquet(events_path).count()    # 3
-spark.read.parquet(snapshot_path).count()  # 1
+print("events count:", spark.read.parquet(events_path).count())
+snapshot = spark.read.parquet(snapshot_path)
+print("snapshot count:", snapshot.count())
+print("snapshot content")
+snapshot.show()
 ```
-
-## Line-by-line explanation
-
-Blank lines are not listed.
 
 | Line | What it does |
 | --- | --- |
-| 11 | Creates the events folder with the first batch. |
-| 12 | Adds the second batch; the folder now holds both. |
-| 15 | Creates the snapshot with the first batch. |
-| 16 | Replaces the snapshot with the second batch; only one row remains. |
+| 1-2 | Imports `os` and `tempfile` to build throwaway output paths. |
+| 4-6 | Creates a temp folder, an events path and a snapshot path. |
+| 8-9 | Creates two small event batches. |
+| 11-12 | Appends both batches to the events folder, so history grows. |
+| 14-15 | Overwrites the snapshot folder with each batch in turn, so only the latest remains. |
+| 17 | Prints the events count, 3. |
+| 18 | Reads the snapshot folder back into a DataFrame. |
+| 19 | Prints the snapshot count, 1. |
+| 20 | Prints a label before the table. |
+| 21 | Shows the remaining snapshot row. |
 
-## Sample input
-
-```text
-batch1: (1, view), (2, buy)
-batch2: (3, view)
-```
-
-## Expected output
+Expected output:
 
 ```output
 events count: 3
@@ -130,32 +76,12 @@ snapshot content
 
 ## Common mistakes
 
-- **Appending a full snapshot**: rows multiply on every run.
-- **Overwriting an event log**: history disappears.
-- **Appending the same batch twice after a retry**: duplicates. Make the write
-  idempotent or deduplicate on read.
-- **Using `insertInto` with columns in a different order**: values land in the wrong
-  columns because it matches by position.
-- **Expecting append to merge schemas**: new columns can break readers.
-- **Forgetting dynamic partition overwrite**: a one-day fix rewrites all days.
+- **Appending a full snapshot.** Rows multiply on every run.
+- **Overwriting an event log.** History disappears.
+- **Appending the same batch twice after a retry.** This creates duplicates; make the write idempotent or deduplicate on read.
+- **Using `insertInto` with columns in a different order.** Values land in the wrong columns because it matches by position.
 
-## Performance tips
-
-- Append is cheap: no rewrite of old data.
-- Overwrite of a huge table is expensive: prefer partition overwrite.
-- Compact small appended files periodically.
-- Keep the target schema stable so appends stay simple.
-- Use a table format with `MERGE` when you need upserts instead of append or overwrite.
-
-## Interview questions
-
-1. When should a pipeline append instead of overwrite?
-2. How can an append create duplicates, and how do you prevent it?
-3. What does dynamic partition overwrite do?
-4. What is the difference between `insertInto` and `saveAsTable`?
-5. How would you rebuild one day of a partitioned table?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -178,8 +104,6 @@ snapshot content
 
 ## Summary
 
-Append grows data, overwrite replaces it. Match the mode to the meaning of the dataset:
-event history appends, current-state snapshots overwrite, and late partitions use dynamic
-partition overwrite.
+Append grows data and overwrite replaces it. Match the mode to the meaning of the dataset: event history appends, current-state snapshots overwrite, and late partitions use dynamic partition overwrite.
 
 See also [Append a daily batch to a partitioned table](../../cookbook.html#i-009) — to append a daily batch into a partitioned table.

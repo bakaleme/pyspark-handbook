@@ -8,33 +8,11 @@ tags: [pyspark, nested-data, complex-types, higher-order]
 
 ## What is it?
 
-Nested data means columns whose values are themselves structured:
+Nested data means columns whose values are themselves structured: a **struct** inside a column such as `customer: {city, customer_id}`, an **array of structs** such as `items: [{sku, price}, ...]`, or a **map** such as `attributes: {"color": "red"}`. Modern data is nested in JSON events, Parquet records and API responses.
 
-- a **struct** inside a column: `customer: {city, customer_id}`
-- an **array of structs**: `items: [{sku, price}, ...]`
-- a **map**: `attributes: {"color": "red"}`
+## Example
 
-```python
-F.col("customer.city")
-F.transform("items", lambda x: x.price)
-F.aggregate("items", F.lit(0.0), lambda acc, x: acc + x.price)
-```
-
-## Why do we need it?
-
-Modern data is nested: JSON events, Parquet with embedded records, API responses. You can flatten it all with `explode`, but that multiplies rows and loses the original record shape. Often you only need one field, or a total per row. Higher-order functions let you compute inside the array while keeping one row per record.
-
-## A simple real-world example
-
-An orders dataset:
-
-```text
-order_id: O-1
-customer: {city: "Lagos", customer_id: 7}
-items:    [{sku: "apple", price: 2.0}, {sku: "pear", price: 3.5}]
-```
-
-Questions: which city? What are the prices? What is the order total?
+An orders dataset has `order_id: O-1`, `customer: {city: "Lagos", customer_id: 7}`, and `items: [{sku: "apple", price: 2.0}, {sku: "pear", price: 3.5}]`. You want the city, the list of prices, and the order total.
 
 ## How it works
 
@@ -47,33 +25,10 @@ Questions: which city? What are the prices? What is the order total?
 
 1. Dot notation walks into struct fields.
 2. Array indexing (`col("items")[0]`, 0-based) or `element_at` (1-based) picks elements.
-3. Higher-order functions take a lambda over each element:
-   - `transform` changes each element,
-   - `filter` keeps some,
-   - `exists` tests a condition,
-   - `aggregate` folds the array into one value.
-4. `explode` is still available when you really need one row per element.
+3. Higher-order functions take a lambda over each element: `transform` changes each element, `filter` keeps some, `exists` tests a condition, and `aggregate` folds the array into one value.
+4. `explode` is still available when you really need one row per element, but it multiplies rows and loses the original record shape.
 
-## PySpark syntax
-
-```python
-from pyspark.sql import functions as F
-
-F.col("customer.city")                     # struct field
-F.col("customer").getField("city")          # same thing
-F.col("items")[0]                          # 0-based array index
-F.element_at("items", 1)                   # 1-based
-F.size("items")
-F.transform("items", lambda x: x.price)    # map each element
-F.filter("items", lambda x: x.price > 2)   # keep some elements
-F.exists("items", lambda x: x.price > 2)   # boolean
-F.aggregate("items", F.lit(0.0), lambda acc, x: acc + x.price)
-F.flatten("nested_arrays")                 # one level
-F.map_keys("attributes")
-F.map_values("attributes")
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Row
@@ -92,10 +47,6 @@ result = orders.select(
 result.show()
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports `Row`, used to build nested records. |
@@ -111,14 +62,7 @@ Blank lines are not listed.
 | 13 | Closes the projection. |
 | 14 | Shows the result: still one row. |
 
-## Sample input
-
-```text
-order_id | customer                     | items
-O-1      | {city: Lagos, customer_id: 7} | [{sku: apple, price: 2.0}, {sku: pear, price: 3.5}]
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+-----+----------+-----+
@@ -130,31 +74,12 @@ O-1      | {city: Lagos, customer_id: 7} | [{sku: apple, price: 2.0}, {sku: pear
 
 ## Common mistakes
 
-- **Mixing indexes**: `col("items")[0]` is 0-based, `element_at("items", 1)` is 1-based. Both return the first element.
-- **Accessing a struct field on an array**: `col("items.sku")` fails; use `transform` or explode.
-- **Using `getItem` for structs**: `getField` is for struct fields, `getItem` for arrays and maps.
-- **Dotted names that are literal**: a column actually named `a.b` needs backticks.
-- **Expecting `flatten` to go deeper than one level**: it flattens one array-of-arrays level.
-- **Exploding everything and losing the record**: prefer higher-order functions when you need a value per row.
-- **Lambda mistakes**: `x.price` works on a struct element; `x[0]` works on array elements.
+- **Mixing indexes.** `col("items")[0]` is 0-based and `element_at("items", 1)` is 1-based; both return the first element.
+- **Accessing a struct field on an array.** `col("items.sku")` fails; use `transform` or explode.
+- **Using `getItem` for structs.** `getField` is for struct fields; `getItem` is for arrays and maps.
+- **Expecting `flatten` to go deeper than one level.** It flattens one array-of-arrays level.
 
-## Performance tips
-
-- Spark prunes struct fields: select `customer.city`, not the whole customer, when reading columnar files.
-- Higher-order functions avoid both row explosion and Python UDF overhead.
-- Explode only when downstream operations need individual elements (for example, joining to a product table).
-- Large arrays in a single row can create skewed tasks.
-- Reuse a parsed nested column instead of parsing the same JSON repeatedly.
-
-## Interview questions
-
-1. What is the difference between a struct, an array and a map?
-2. How do you access a nested field?
-3. What is the difference between `getItem` and `getField`?
-4. How do you sum an array without exploding it?
-5. When would you explode nested data, and when not?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -177,6 +102,6 @@ O-1      | {city: Lagos, customer_id: 7} | [{sku: apple, price: 2.0}, {sku: pear
 
 ## Summary
 
-Nested data stays readable if you treat it as data with a shape: use dot access for structs, `transform`/`filter`/`aggregate` for arrays, and `explode` only when you truly need one row per element.
+Nested data stays readable if you treat it as data with a shape: use dot access for structs, `transform`, `filter` and `aggregate` for arrays, and `explode` only when you truly need one row per element.
 
 See also [Flatten nested JSON](../../cookbook.html#h-012) — to flatten nested JSON into typed rows.

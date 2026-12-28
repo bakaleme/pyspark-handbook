@@ -8,85 +8,22 @@ tags: [python, loops, control-flow]
 
 ## What is it?
 
-**Conditions** choose a path: `if`, `elif`, `else`. **Loops** repeat a block: `for` over a
-collection, or `while` until a condition changes.
+**Conditions** choose a path with `if`, `elif` and `else`. **Loops** repeat a block with `for` over a collection or `while` until a condition changes.
 
-```python
-status = "paid"
-if status == "paid":
-    print("ship it")
+## Example
 
-for i in range(3):
-    print(i)
-```
-
-## Why do we need it?
-
-Every program makes decisions and repeats work. Data pipelines do it constantly: skip bad
-rows, retry a failed read, process each file in a folder, or label a column based on a
-value. Loops and conditions are the control flow that ties everything together.
-
-## A simple real-world example
-
-A shipping rule:
-
-- if the order is paid, ship it
-- elif it is pending, send a reminder
-- else, cancel it
-
-```python
-for status in ["paid", "pending", "cancelled"]:
-    if status == "paid":
-        print(status, "-> ship")
-    elif status == "pending":
-        print(status, "-> remind")
-    else:
-        print(status, "-> cancel")
-```
+A shipping rule checks each order status: paid orders ship, pending orders get a reminder, and everything else is cancelled.
 
 ## How it works
 
-An `if` block runs when its condition is **truthy**. Python treats `0`, `""`, `[]`, `{}`,
-`None` and `False` as false; most other values are true. Only the first matching branch
-runs.
+- An `if` block runs when its condition is **truthy**. `0`, `""`, `[]`, `{}`, `None` and `False` are false; most other values are true. Only the first matching branch runs.
+- A `for` loop runs its body once per item in an iterable. A `while` loop repeats while its condition stays true.
+- `break` leaves the loop; `continue` skips to the next item.
+- In Spark, a column-level `if` becomes `F.when(...).otherwise(...)`. Python loops stay on the driver, for example to walk column names.
 
-A `for` loop walks through an iterable and runs the body once per item. A `while` loop
-repeats while its condition stays true. `break` leaves the loop, `continue` skips to the next
-item.
+## Code
 
-```python
-n = 0
-while n < 3:
-    n += 1
-    if n == 2:
-        continue
-    print(n)     # 1, then 3
-```
-
-<figure class="concept-figure">
-  <div class="flow-row"><span class="flow-box">item</span><span class="flow-arrow">→</span><span class="flow-box flow-box-accent">condition?</span><span class="flow-arrow">→ yes →</span><span class="flow-box">action</span></div>
-  <div class="flow-row"><span class="flow-box"></span><span class="flow-arrow">→ no →</span><span class="flow-box">next item</span></div>
-  <figcaption>Each item goes through the same decision. The loop ends when there are no items left.</figcaption>
-</figure>
-
-## PySpark syntax
-
-In Spark, `if` becomes a column expression with `F.when(...).otherwise(...)`. Loops still run
-in Python on the driver, for example to walk column names.
-
-```python
-from pyspark.sql import functions as F
-
-df.withColumn(
-    "size",
-    F.when(F.col("amount") > 100, "large").otherwise("small"),
-)
-
-for column in df.columns:
-    print(column)
-```
-
-## Commonly used code
+Assign a grade to each score.
 
 ```python
 scores = [72, 95, 58, 81]
@@ -100,8 +37,6 @@ for score in scores:
     print(score, grade)
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Creates the list of scores. |
@@ -114,13 +49,7 @@ for score in scores:
 | 8 | Assigns a C. |
 | 9 | Prints the score and its grade. |
 
-## Sample input
-
-```text
-scores = [72, 95, 58, 81]
-```
-
-## Expected output
+Expected output:
 
 ```output
 72 B
@@ -131,30 +60,12 @@ scores = [72, 95, 58, 81]
 
 ## Common mistakes
 
-- **Using `=` instead of `==`**: assignment in a condition is invalid or changes a value.
+- **Using `=` instead of `==`** in a condition.
 - **Off-by-one ranges**: `range(3)` gives `0, 1, 2`, not `1, 2, 3`.
-- **Forgetting the colon**: `if x > 0` without `:` is a syntax error.
-- **Wrong branch order**: put the most specific condition first. A `>= 70` check before
-  `>= 90` would turn a 95 into a B.
-- **Looping over a DataFrame row by row**: it is slow and uses driver memory. Use column
-  functions instead.
+- **Wrong branch order**: check the most specific condition first. A `>= 70` check before `>= 90` would make 95 a B.
+- **Looping over a DataFrame row by row**: it is slow and uses driver memory. Use column functions instead.
 
-## Performance tips
-
-- Prefer vectorized column expressions in Spark over Python loops over rows.
-- Move filters before loops so you process less data.
-- Avoid `while True` without a clear exit condition.
-- Use `enumerate` when you need both index and item, instead of a separate counter.
-
-## Interview questions
-
-1. What is the difference between `break` and `continue`?
-2. Which values are falsy in Python?
-3. How does `F.when(...).otherwise(...)` replace an `if` statement in Spark?
-4. When would a `while` loop be better than a `for` loop?
-5. Why is iterating over DataFrame rows with a loop a bad idea?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -177,8 +88,6 @@ scores = [72, 95, 58, 81]
 
 ## Summary
 
-`if`/`elif`/`else` choose one branch, and `for`/`while` repeat work. In PySpark, conditions on
-columns use `when`/`otherwise`, while Python loops stay on the driver. Keep branch order
-specific and never loop over millions of rows when a column function will do.
+`if`/`elif`/`else` choose one branch, and `for`/`while` repeat work. In PySpark, column conditions use `when`/`otherwise`, while Python loops stay on the driver.
 
 See also [when and otherwise](../05-dataframe-operations/when-otherwise.html) — for the column-level equivalent of branching logic in Spark.

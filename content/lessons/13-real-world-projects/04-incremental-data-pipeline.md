@@ -8,41 +8,18 @@ tags: [project, incremental, watermark, parquet]
 
 ## What is it?
 
-A batch pipeline that processes only the events it has not seen before.
+A batch pipeline that processes only unseen events. It keeps a **high-water mark** (the maximum processed `event_time`) in a JSON state file and reads only newer events, deduplicating by `event_id` (newest wins), upserting into curated Parquet and staying unchanged when there is no new data. It assumes the source assigns increasing `event_time`; late events need a different design.
 
-**Requirements**
+## Example
 
-- Raw JSON event batches arrive in a directory over time.
-- Keep a **high-water mark** (the maximum processed `event_time`) in a JSON state file.
-- On each run, read only events newer than the watermark.
-- Deduplicate by `event_id`, keeping the newest version.
-- Upsert into a curated Parquet table.
-- Be idempotent: with no new data, the curated table does not change.
-- Assumption: the source assigns increasing `event_time` values. Late events need a
-  different design (see the common mistakes).
-
-## Why do we need it?
-
-Full reloads are simple but expensive. If a table grows by 2 GB a day, reprocessing a year
-of history every night is wasteful. Incremental processing reads only the delta, which is
-faster, cheaper and kinder to the cluster. The price is state: you must know what you have
-already processed, and you must handle duplicates and reruns safely.
-
-## A simple real-world example
-
-A clickstream collector writes one JSON file per hour. A nightly job should add the day's
-events to a curated table. Without a watermark, the job reprocesses everything. With one, it
-reads four new files, deduplicates retried events and appends nothing twice.
+A clickstream collector writes one JSON file per hour and a nightly job adds the day's events to a curated table. With a watermark it reads only new files, deduplicates retried events and appends nothing twice.
 
 ## How it works
 
-1. Read the watermark from the state file (or start fresh).
-2. Read all raw events and filter `event_time > watermark`.
-3. If nothing is new, stop.
-4. Deduplicate the new rows by id.
-5. Union with the existing curated table and deduplicate again.
-6. Overwrite the curated table.
-7. Save the new maximum time as the watermark.
+1. Read the watermark from the state file, or start fresh.
+2. Filter raw events to `event_time > watermark` and stop early if nothing is new.
+3. Deduplicate new rows by id, union with the existing table and deduplicate again.
+4. Overwrite the curated table, then save the new maximum time.
 
 <figure class="concept-figure">
   <div class="flow-row"><span class="flow-box">raw JSON</span><span class="flow-arrow">→ filter &gt; watermark →</span><span class="flow-box">new events</span></div>
@@ -51,17 +28,7 @@ reads four new files, deduplicates retried events and appends nothing twice.
   <figcaption>The watermark is the contract between runs: everything at or below it is already processed.</figcaption>
 </figure>
 
-## PySpark syntax
-
-```python
-spark.read.schema(schema).json(raw_dir)
-df.filter(F.col("event_time") > F.lit(watermark).cast("timestamp"))
-df.withColumn("rn", F.row_number().over(w)).filter("rn = 1")
-existing.unionByName(new_rows)
-df.write.mode("overwrite").parquet(curated_path)
-```
-
-## Commonly used code
+## Code
 
 ```python
 import json
@@ -148,47 +115,26 @@ with tempfile.TemporaryDirectory() as tmp:
     second.orderBy("event_id").show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 1–7 | Imports state, file, window, function and type helpers. |
-| 9–14 | Declares the event schema once. |
-| 17–21 | Reads the watermark; a missing file means "first run". |
-| 24–26 | Writes the watermark as JSON. |
-| 29 | Main entry point with paths as arguments. |
-| 30 | Loads the last processed time. |
-| 32 | Reads every batch file in the directory. |
-| 33–34 | Keeps only events after the watermark when one exists. |
-| 36–38 | Stops early when there is nothing new, returning the current table. |
-| 40–41 | Keeps the newest row per event id. |
-| 43–46 | Unions the new rows with the existing curated table. |
-| 48 | Deduplicates again, so an updated event replaces its old version. |
-| 49 | Overwrites the curated table atomically at the directory level. |
-| 51–52 | Saves the new maximum time. |
-| 53 | Returns a fresh read, not the lazy plan that points at old files. |
-| 56–60 | Creates temporary paths for raw, curated and state. |
-| 62–66 | Writes the first batch. |
-| 67–68 | Runs and reports the first watermark. |
-| 70–75 | Writes the second batch, including an updated event 2. |
-| 76–77 | Runs again: 4 rows, event 2 updated. |
-| 79–80 | Runs with no new data: still 4 rows. |
+| 1-3, 5-7 | Imports state, file, window, function and type helpers. |
+| 9-14 | Declares the event schema once. |
+| 17-21 | Reads the watermark; a missing file means "first run". |
+| 24-26 | Writes the watermark as JSON. |
+| 29-30 | Main entry point with paths as arguments, loading the last processed time. |
+| 32-34 | Reads every batch file and keeps only events after the watermark when one exists. |
+| 36-38 | Stops early when there is nothing new, returning the current table. |
+| 40-41 | Keeps the newest row per event id. |
+| 43-46 | Unions the new rows with the existing curated table. |
+| 48-49 | Deduplicates again so an updated event replaces its old version, then overwrites the curated table. |
+| 51-53 | Saves the new maximum time and returns a fresh read. |
+| 56-60 | Creates temporary paths for raw, curated and state and makes the raw directory. |
+| 62-68 | Writes the first batch, runs the pipeline and reports the watermark. |
+| 70-77 | Writes the second batch including an updated event 2, runs again and reports. |
+| 79-80 | Runs with no new data and reports that nothing changed. |
 | 82 | Shows the final curated rows. |
 
-## Sample input
-
-```text
-raw/batch_1.json
-{"event_id": 1, "user_id": "U-1", "event_time": "2024-01-01 10:00:00", "event_type": "login"}
-{"event_id": 2, "user_id": "U-2", "event_time": "2024-01-01 10:05:00", "event_type": "view"}
-
-raw/batch_2.json
-{"event_id": 2, "user_id": "U-2", "event_time": "2024-01-01 10:07:00", "event_type": "purchase"}
-{"event_id": 3, "user_id": "U-1", "event_time": "2024-01-01 10:10:00", "event_type": "logout"}
-{"event_id": 4, "user_id": "U-3", "event_time": "2024-01-01 10:15:00", "event_type": "login"}
-```
-
-## Expected output
+Expected output:
 
 ```output
 run 1 rows: 2 watermark: 2024-01-01 10:05:00
@@ -207,63 +153,12 @@ run 3 rows: 4 watermark: 2024-01-01 10:15:00
 
 ## Common mistakes
 
-- **Using `>=` without deduplication.** The boundary event is processed twice.
-- **Using `>` and ignoring late events.** An event that arrives after the watermark with an
-  older timestamp is skipped forever. Fix it by processing by ingestion time, or by keeping
-  a longer look-back window and deduplicating.
-- **Writing the watermark before the data.** A crash between the two loses events. Write data
-  first, then state.
-- **No dedupe.** Retried or updated events create duplicates.
-- **Assuming the returned DataFrame is materialized.** Lazy plans can point at files a later
-  run overwrites; return a fresh read or force an action.
-- **Storing state on an executor's local disk.** It must survive the run.
-- **Using local time without a timezone.** Timestamps must be consistent.
-- **Not planning a backfill.** You will eventually need to reprocess history from scratch.
+- Using `>=` without deduplication, so the boundary event is processed twice.
+- Using `>` and ignoring late events, which skips anything older than the watermark forever.
+- Writing the watermark before the data, so a crash between the two loses events.
+- Returning the lazy DataFrame before overwrite; return a fresh read instead.
 
-## Performance tips
-
-- Partition raw input by date so the filter reads less.
-- Process bounded batches rather than the whole day at once.
-- Keep the curated table compacted; small files slow every incremental read.
-- Cache nothing in a single-pass job.
-- Use Parquet and partition the curated output by a common filter column.
-- Log the watermark and row counts so a run can be audited.
-
-## Interview questions
-
-**1. What is a high-water mark?**
-
-The maximum value already processed, stored between runs. The next run reads values above it. It turns a full reload into a delta read.
-
-**2. Why `>` and not `>=`?**
-
-With `>` you assume each timestamp is processed once. With `>=` you re-read the boundary row, so you must deduplicate to stay correct. Both are valid; the choice must match the dedupe strategy.
-
-**3. How do you handle late-arriving events?**
-
-Process by ingestion time instead of event time, keep a look-back window (watermark minus 24 hours) and dedupe, or use Structured Streaming with a watermark. Pure `event_time > max` cannot see an event older than the maximum.
-
-**4. How do you make the pipeline idempotent?**
-
-Deduplicate by business key on every run and overwrite the curated table (or merge by key). Running the same input twice produces the same table.
-
-**5. Where can a crash leave inconsistent state?**
-
-If the state is written before the data, a crash loses events. Write the data first, then the watermark; on retry you reprocess and dedupe.
-
-**6. Why not use Structured Streaming here?**
-
-If the source is a directory of new files and you need continuous processing, streaming is a good fit. This batch design is simpler to schedule, backfill and test, and works when the files arrive irregularly.
-
-**7. How would you backfill?**
-
-Reset the watermark and process raw files in date order, or run a separate job with an explicit start and end date and merge the result.
-
-**8. How do you test it?**
-
-Run batch 1, assert count and watermark; add batch 2 with an update, assert the update wins; run again with no new data, assert nothing changes.
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -284,6 +179,7 @@ Run batch 1, assert count and watermark; add batch 2 with an update, assert the 
 }
 ```
 
+Tests for the pipeline (assuming `run_incremental` and `read_watermark` live in `incremental.py`):
 
 ```python
 import pytest
@@ -334,10 +230,10 @@ def test_incremental_is_idempotent(spark, tmp_path):
     assert read_watermark(str(state)) == "2024-01-01 10:10:00"
 ```
 
-Run with `pytest -q`. Then add a test with a late event and decide how the pipeline should behave.
+Run with `pytest -q`. Add a test with a late event and decide how the pipeline should behave.
 
 ## Summary
 
-Incremental processing = a watermark + deduplication + a safe write order. It reads only the delta, keeps the table correct on retries, and fails predictably. The watermark is powerful but blind to late events, so document the assumption or extend the design.
+Incremental processing is a watermark, deduplication and a safe write order. It reads only the delta and stays correct on retries, but it is blind to late events, so document that assumption or extend the design.
 
 See also [Incremental load with a high-water mark](../../cookbook.html#k-002) — to load incrementally with a high-water mark.

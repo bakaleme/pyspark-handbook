@@ -8,25 +8,11 @@ tags: [pyspark, window-functions, top-n]
 
 ## What is it?
 
-The top-N pattern:
+Top N per group is rank then filter. Number rows inside each group with a window function, keep the rows with a rank at or below N, and drop the helper column.
 
-```python
-w = Window.partitionBy("department").orderBy(F.col("salary").desc())
-(df
- .withColumn("rn", F.row_number().over(w))
- .filter(F.col("rn") <= 3)
- .drop("rn"))
-```
+## Example
 
-Number rows inside each group, then keep the ones with a number at or below N.
-
-## Why do we need it?
-
-"Top 3 products per category", "highest paid per department", "last 5 events per user" are everywhere in analytics and interviews. A global `orderBy().limit()` only gives one global list. To reset the ranking per group, you need a window.
-
-## A simple real-world example
-
-An HR report wants the two highest-paid employees in each department. Engineering and Sales each keep two rows, regardless of how the salaries compare across departments.
+An HR report wants the two highest-paid employees in each department. Engineering and Sales each keep two rows, regardless of how salaries compare across departments.
 
 ## How it works
 
@@ -37,10 +23,9 @@ An HR report wants the two highest-paid employees in each department. Engineerin
 </figure>
 
 1. Partition by the group key.
-2. Order by the metric, descending, plus a tie-breaker.
+2. Order by the metric descending, plus a tie-breaker.
 3. Add `row_number`, `rank` or `dense_rank`.
-4. Filter on the rank column.
-5. Drop the helper column.
+4. Filter on the rank column and drop the helper.
 
 Choice of function:
 
@@ -48,25 +33,7 @@ Choice of function:
 - `rank`: all rows tied at a kept position, so you can get more than N.
 - `dense_rank`: N distinct values, so ties at the last level are all kept.
 
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-w = Window.partitionBy("department").orderBy(F.col("salary").desc())
-
-# Exactly N rows per group
-df.withColumn("rn", F.row_number().over(w)).filter("rn <= 3")
-
-# N distinct salary levels, ties included
-df.withColumn("rk", F.dense_rank().over(w)).filter("rk <= 3")
-
-# Global top N (no partition)
-df.orderBy(F.col("salary").desc()).limit(3)
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -87,8 +54,6 @@ result = (
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -103,17 +68,7 @@ result.show()
 | 15 | Closes the expression. |
 | 16 | Shows the result. |
 
-## Sample input
-
-```text
-id | name | department  | salary
-1  | Ada  | Engineering | 120000
-2  | Bola | Engineering | 90000
-3  | Chen | Sales       | 105000
-4  | Dara | Sales       | 130000
-```
-
-## Expected output
+Expected output:
 
 ```output
 +---+----+-----------+------+
@@ -130,30 +85,12 @@ Group order in the output is not guaranteed; the order inside each group is.
 
 ## Common mistakes
 
-- **Using `limit` for per-group top N**: it only works globally.
-- **Filtering before ranking**: you may drop rows that should have been kept.
-- **Forgetting a tie-breaker**: `row_number` results can change between runs.
-- **Using `rank` and expecting exactly N rows**: ties can add rows.
-- **No `partitionBy`**: you rank globally.
-- **Trying to filter on the window expression without adding it as a column.**
+- **Using `limit` for per-group top N.** It only works globally.
+- **Filtering before ranking.** You may drop rows that should have been kept.
+- **Forgetting a tie-breaker.** `row_number` results can change between runs.
+- **Using `rank` and expecting exactly N rows.** Ties can add rows.
 
-## Performance tips
-
-- The window sorts every row in each partition, even if you keep only a few. Filter first when possible.
-- If groups are small and numerous, the cost is manageable; one hot group is the danger.
-- Reuse one window spec for several metrics.
-- For global top N, `orderBy().limit()` is optimized (top-N) and cheaper than a global window.
-- Check skew in the Spark UI.
-
-## Interview questions
-
-1. How do you get the top 3 rows per group?
-2. What is the difference between `row_number` and `rank` for top N?
-3. How do you get the global top N?
-4. Why must you add the rank as a column before filtering?
-5. What if the metric has ties at the boundary?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

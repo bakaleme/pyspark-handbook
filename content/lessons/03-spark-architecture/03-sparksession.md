@@ -8,48 +8,15 @@ tags: [spark, sparksession, sql, configuration]
 
 ## What is it?
 
-`SparkSession` is the entry point to Spark in modern applications. It gives you:
+`SparkSession` is the entry point to Spark in modern applications. It gives you DataFrames, SQL, reads and writes, configuration and the underlying `SparkContext`. Create it once and reuse it.
 
-- DataFrame and Dataset creation,
-- SQL execution,
-- reading and writing data,
-- configuration access,
-- the underlying `SparkContext`.
+## Example
 
-```python
-from pyspark.sql import SparkSession
-
-spark = SparkSession.builder.appName("app").getOrCreate()
-```
-
-## Why do we need it?
-
-Every Spark operation needs a session. It holds the configuration, the catalog of tables,
-and the connection to the cluster. Creating it once and reusing it avoids conflicts and
-keeps settings consistent across a job.
-
-## A simple real-world example
-
-A nightly job:
-
-1. creates a session named `daily_orders`,
-2. sets the shuffle partition count for the cluster size,
-3. reads events, registers a temp view and runs SQL,
-4. exits, which stops the session.
+A nightly job creates a session named `daily_orders`, sets the shuffle partition count, reads events, registers a temp view and runs SQL.
 
 ## How it works
 
-`SparkSession.builder` is a chain of settings that ends in `getOrCreate()`:
-
-```text
-builder → master / appName / config → getOrCreate() → SparkSession
-```
-
-- `getOrCreate()` returns the active session if one exists, or creates a new one.
-- `spark.conf` reads and writes runtime settings.
-- `spark.sql(...)` runs SQL against temp views and catalog tables.
-- `spark.read` / `spark.write` build readers and writers.
-- `spark.sparkContext` exposes the lower-level RDD API and cluster info.
+`SparkSession.builder` is a chain of settings that ends in `getOrCreate()`.
 
 <figure class="concept-figure">
   <div class="flow-row"><span class="flow-box">builder</span><span class="flow-arrow">→</span><span class="flow-box flow-box-accent">SparkSession</span><span class="flow-arrow">→</span><span class="flow-box">DataFrame / SQL</span></div>
@@ -57,22 +24,19 @@ builder → master / appName / config → getOrCreate() → SparkSession
   <figcaption>One session object is the front door to every Spark API in your application.</figcaption>
 </figure>
 
-## PySpark syntax
+- `getOrCreate()` returns the active session if one exists, or creates a new one.
+- `spark.conf` reads and writes runtime settings.
+- `spark.sql(...)` runs SQL against temp views and catalog tables.
+- `spark.read` and `spark.write` build readers and writers.
+- `spark.sparkContext` exposes the lower-level RDD API and cluster info.
+
+## Code
+
+Input: a JSON file with events such as `{"event_id": "e1", "event_type": "click"}`.
 
 ```python
 from pyspark.sql import SparkSession
 
-spark = SparkSession.builder.appName("demo").getOrCreate()
-spark.conf.set("spark.sql.shuffle.partitions", "8")
-df = spark.read.csv("data/orders.csv", header=True, inferSchema=True)
-df.createOrReplaceTempView("orders")
-spark.sql("SELECT status, count(*) FROM orders GROUP BY status").show()
-```
-
-## Commonly used code
-
-```python
-from pyspark.sql import SparkSession
 spark = SparkSession.builder.appName("session-demo").getOrCreate()
 spark.conf.set("spark.sql.shuffle.partitions", "8")
 df = spark.read.json("data/events.json")
@@ -81,27 +45,17 @@ spark.sql("SELECT event_type, count(*) AS n FROM events GROUP BY event_type").sh
 print(spark.version)
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the session class. |
-| 2 | Creates or reuses a session named `session-demo`. |
-| 3 | Sets the number of partitions used after a shuffle. |
-| 4 | Reads JSON events into a DataFrame. |
-| 5 | Registers the DataFrame as a temporary SQL view. |
-| 6 | Runs a grouped SQL query and prints the result. |
-| 7 | Prints the Spark version. |
+| 3 | Creates or reuses a session named `session-demo`. |
+| 4 | Sets the number of partitions used after a shuffle. |
+| 5 | Reads JSON events into a DataFrame. |
+| 6 | Registers the DataFrame as a temporary SQL view. |
+| 7 | Runs a grouped SQL query and prints the result. |
+| 8 | Prints the Spark version. |
 
-## Sample input
-
-```text
-{"event_id": "e1", "event_type": "click"}
-{"event_id": "e2", "event_type": "view"}
-{"event_id": "e3", "event_type": "click"}
-```
-
-## Expected output
+Expected output:
 
 ```output
 +----------+---+
@@ -116,30 +70,12 @@ print(spark.version)
 
 ## Common mistakes
 
-- **Creating many sessions**: reuse the active one with `getOrCreate()`.
-- **Changing config too late**: some settings only apply before the session starts.
-- **Forgetting to register the view**: SQL cannot see a DataFrame until it has a name.
-- **Using `spark.sql` with Python f-strings for values**: prefer parameters or DataFrame
-  filters to avoid injection and quoting bugs.
-- **Stopping the session in a shared notebook**: it breaks later cells.
+- **Creating many sessions.** Reuse the active one with `getOrCreate()`.
+- **Forgetting to register the view.** SQL cannot see a DataFrame until it has a name.
+- **Building SQL with Python f-strings.** Prefer parameters or DataFrame filters to avoid injection and quoting bugs.
+- **Stopping the session in a shared notebook.** It breaks later cells.
 
-## Performance tips
-
-- Set `spark.sql.shuffle.partitions` to fit your data, not the default 200 blindly.
-- Enable AQE (`spark.sql.adaptive.enabled`) for adaptive shuffle sizing.
-- Use `spark.conf.get(...)` to verify a setting actually took effect.
-- Keep one session per application; reuse cached tables across steps.
-- Use `spark.catalog` to inspect tables instead of guessing.
-
-## Interview questions
-
-1. What is the difference between SparkSession and SparkContext?
-2. What does `getOrCreate()` do?
-3. How do you run SQL on a DataFrame?
-4. Where do runtime configuration values live?
-5. Why is creating multiple sessions a bad idea?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -162,8 +98,6 @@ print(spark.version)
 
 ## Summary
 
-SparkSession is the single entry point for DataFrames, SQL, reads, writes and configuration.
-Build it once with `getOrCreate()`, set configs deliberately, and use temp views to mix
-DataFrame and SQL work. The SparkContext underneath still powers the lower-level APIs.
+SparkSession is the single entry point for DataFrames, SQL, reads, writes and configuration. Build it once with `getOrCreate()`, set configs deliberately, and use temp views to mix DataFrame and SQL work.
 
 See also [Creating a SparkSession](../04-pyspark-fundamentals/creating-sparksession.html) — to create a session in a local project and verify the setup.

@@ -8,26 +8,11 @@ tags: [pyspark, window-functions, cumulative]
 
 ## What is it?
 
-A running (cumulative) total adds the current row to all previous rows in the window:
+A **running total** adds the current row to all previous rows in an ordered window frame. Use `sum(...).over(w)` with a frame from `Window.unboundedPreceding` to `Window.currentRow`.
 
-```python
-w = (
-    Window.partitionBy("customer_id")
-    .orderBy("txn_id")
-    .rowsBetween(Window.unboundedPreceding, Window.currentRow)
-)
-df.withColumn("running_total", F.sum("amount").over(w))
-```
+## Example
 
-The frame `unboundedPreceding → currentRow` means "everything from the start of the partition up to me".
-
-## Why do we need it?
-
-Running totals show progress over time: account balance after each transaction, cumulative revenue, items processed so far. `groupBy` cannot do this because it collapses rows: you would lose the intermediate points.
-
-## A simple real-world example
-
-A customer's transactions in order: +100, +50, +25. The balance after each one is 100, 150, 175. A second customer starts again at their own first transaction.
+A customer's transactions in order are +100, +50, +25. The balance after each one is 100, 150, 175, and a second customer starts again at their own first transaction.
 
 ## How it works
 
@@ -39,60 +24,19 @@ A customer's transactions in order: +100, +50, +25. The balance after each one i
 </figure>
 
 1. Rows are partitioned by the key and sorted inside each partition.
-2. The frame grows with each row: it always starts at the partition start and ends at the current row.
+2. The frame starts at the partition start and ends at the current row.
 3. `sum` adds the visible rows.
 4. A new partition resets the frame.
 
+| Frame | Effect |
+| --- | --- |
+| No frame with `orderBy` | `RANGE` frame: tied order values share one total. |
+| `rowsBetween(Window.unboundedPreceding, Window.currentRow)` | Strict row-by-row running total. |
+| `rowsBetween(Window.unboundedPreceding, Window.unboundedFollowing)` | Whole-partition total on every row. |
 
-Why specify the frame? With `orderBy` and no frame, the default is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. Range includes all rows with the same order value (peers), so tied rows get the same total. `rowsBetween` counts physical rows instead.
+In Spark 4.3, `F.counter_diff(col).over(w)` turns a cumulative counter into per-interval deltas. It returns null for the first row and when the counter decreases, so a reset never becomes a negative delta.
 
-### The three frames you must tell apart
-
-| Frame | Window per row | Effect |
-| --- | --- | --- |
-| *(no frame)* with `orderBy` | `RANGE UNBOUNDED PRECEDING → CURRENT ROW` | All tied order values share one total: rows `(2024-01, 10)` and `(2024-01, 20)` both show 30 |
-| `rowsBetween(Window.unboundedPreceding, Window.currentRow)` | Partition start → this physical row | Strict row-by-row running total: 10, then 30 |
-| `rowsBetween(Window.unboundedPreceding, Window.unboundedFollowing)` | The whole partition, on every row | Partition/table total repeated per row — divide by it for share-of-total and margin KPIs |
-
-### `counter_diff`: deltas from a cumulative counter (Spark 4.3)
-
-Meter and device counters only increase. `F.counter_diff(col).over(w)` turns such a monotonic counter into the per-interval delta directly:
-
-```python
-F.counter_diff("counter").over(Window.orderBy("ts"))   # first row and resets -> null
-```
-
-It needs a window ordered by time, partitioned by whatever identifies the series. Hand-writing `col - lag(col)` leaves resets (a counter dropping back to zero) to you; `counter_diff` returns null for the first row in each series and for intervals where the counter decreased, so a reset never becomes a negative delta.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-w = (
-    Window.partitionBy("customer_id")
-    .orderBy("txn_id")
-    .rowsBetween(Window.unboundedPreceding, Window.currentRow)
-)
-df.withColumn("running_total", F.sum("amount").over(w))
-
-# Running count and average work the same way
-df.withColumn("running_count", F.count("*").over(w))
-df.withColumn("running_avg", F.avg("amount").over(w))
-
-# Full-partition total on every row: share of total / margin KPIs
-w_total = (
-    Window.partitionBy("customer_id")
-    .rowsBetween(Window.unboundedPreceding, Window.unboundedFollowing)
-)
-df.withColumn("share", F.col("amount") / F.sum("amount").over(w_total))
-
-# Spark 4.3: per-interval delta from a cumulative counter (null on first row / reset)
-df.withColumn("delta", F.counter_diff("counter").over(Window.orderBy("ts")))
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -121,8 +65,6 @@ counters = spark.createDataFrame(
 counters.withColumn("delta", F.counter_diff("counter").over(Window.orderBy("seq"))).show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -139,19 +81,7 @@ counters.withColumn("delta", F.counter_diff("counter").over(Window.orderBy("seq"
 | 20-23 | Creates a cumulative counter series: 100, 150, 175. |
 | 24 | Computes per-interval deltas with Spark 4.3 `counter_diff`; the first row shows null. |
 
-## Sample input
-
-```text
-txn_id | customer_id | amount
-1      | 7           | 100.0
-2      | 7           | 50.0
-3      | 7           | 25.0
-4      | 3           | 40.0
-
-counters: seq 1 -> counter 100, seq 2 -> 150, seq 3 -> 175
-```
-
-## Expected output
+Expected output:
 
 ```output
 +------+-----------+------+-------------+
@@ -185,34 +115,12 @@ Partition order in the output is not guaranteed; customer 3 may appear first.
 
 ## Common mistakes
 
-- **Omitting `rowsBetween`**: the default range frame includes tied rows, so two rows with the same order value get the same (final) total.
-- **Ordering by a non-unique column**: ties make the order (and the running total) ambiguous. Add a tie-breaker.
-- **Forgetting `partitionBy`**: the total runs across the whole table.
-- **Filtering before the window**: the removed rows no longer contribute.
-- **Summing nulls**: `sum` ignores them, which may hide missing data.
-- **Using `groupBy` and expecting intermediate rows.**
-- **Mistaking the full-partition frame for a running total**: `unboundedPreceding → unboundedFollowing` repeats the final total on every row. That is right for share-of-total, wrong for a balance progression.
-- **Treating a null `counter_diff` as a bug**: the first row of each series — and any interval where the counter resets — is null by design.
+- **Omitting `rowsBetween`.** The default range frame includes tied rows, so tied order values share a total.
+- **Ordering by a non-unique column.** Ties make the running total ambiguous; add a tie-breaker.
+- **Forgetting `partitionBy`.** The total runs across the whole table.
+- **Mistaking the full-partition frame for a running total.** `unboundedPreceding` to `unboundedFollowing` repeats the final total on every row.
 
-## Performance tips
-
-- One window spec shared by several accumulations costs one sort.
-- `rowsBetween` with a bounded frame is cheaper than an unbounded one for some functions.
-- Filter and select before the window.
-- Skewed partition keys make one task do all the work.
-- If you only need the final total per group, use `groupBy`.
-
-## Interview questions
-
-1. How do you compute a running total without collapsing rows?
-2. What is the default frame when `orderBy` is present?
-3. What is the difference between `rowsBetween` and `rangeBetween`?
-4. How do you reset a running total per group?
-5. Why is the order column's uniqueness important?
-6. What are the results of the default frame, `rowsBetween(unboundedPreceding, currentRow)`, and `rowsBetween(unboundedPreceding, unboundedFollowing)` when two rows tie on the order value?
-7. How does Spark 4.3 `counter_diff` handle the first row and a counter reset?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -240,4 +148,6 @@ Partition order in the output is not guaranteed; customer 3 may appear first.
 
 ## Summary
 
-A running total is `sum` over an ordered frame from the partition start to the current row. Specify `rowsBetween` to avoid tie effects (the default `RANGE` frame makes tied rows share a total), partition to reset per key, and order by a unique column. Use `rowsBetween(unboundedPreceding, unboundedFollowing)` when every row needs the whole-partition total (share-of-total KPIs), and Spark 4.3 `counter_diff` to turn a cumulative counter into per-interval deltas with reset handling. Runnable versions: [Convert cumulative counters to deltas with counter_diff](../../cookbook.html#n-006) and [Share of group total with an unbounded window](../../cookbook.html#n-014) in the PySpark Cookbook.
+A running total is `sum` over an ordered frame from the partition start to the current row. Specify `rowsBetween`, partition to reset per key, and order by a unique column. Use Spark 4.3 `counter_diff` for deltas from a cumulative counter with reset handling.
+
+See also [Convert cumulative counters to deltas with counter_diff](../../cookbook.html#n-006) and [Share of group total with an unbounded window](../../cookbook.html#n-014).

@@ -70,8 +70,11 @@ describe('curriculum and lessons', () => {
     curriculum.forEach((module, index) => assert.equal(module.id, index + 1));
   });
 
-  test('every lesson has frontmatter and required sections', () => {
-    const required = [
+  test('every lesson has frontmatter and a valid section structure', () => {
+    // Two allowed formats: the short teacher-style format (new) and the
+    // legacy 14-section template (lessons not migrated yet).
+    const compact = ['What is it?', 'Example', 'How it works', 'Code', 'Common mistakes', 'Practice', 'Summary'];
+    const legacy = [
       'What is it?',
       'Why do we need it?',
       'A simple real-world example',
@@ -95,12 +98,21 @@ describe('curriculum and lessons', () => {
         const raw = fs.readFileSync(path.join(dir, file), 'utf8');
         const { data, body } = parseFrontmatter(raw);
         if (!data.title) missing.push(`${file}: missing title`);
-        let position = -1;
-        for (const section of required) {
-          const index = body.indexOf(`## ${section}`);
-          if (index === -1) missing.push(`${file}: missing "## ${section}"`);
-          else if (index < position) missing.push(`${file}: "## ${section}" is out of order`);
-          else position = index;
+        const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1].trim());
+        const isCompact = JSON.stringify(headings) === JSON.stringify(compact);
+        const isLegacy = JSON.stringify(headings) === JSON.stringify(legacy);
+        if (!isCompact && !isLegacy) missing.push(`${file}: unexpected sections [${headings.join(', ')}]`);
+        if (isCompact) {
+          const code = body.split(/^## Code$/m)[1]?.split(/^## /m)[0] || '';
+          if (!code.includes('```python')) missing.push(`${file}: Code needs a python code block`);
+          if (!code.includes('| Line')) missing.push(`${file}: Code needs a line-by-line table`);
+          const prose = body
+            .replace(/```[\s\S]*?```/g, ' ')
+            .split('\n')
+            .filter((line) => !line.trim().startsWith('|'))
+            .join('\n');
+          const words = prose.split(/\s+/).filter(Boolean).length;
+          if (words > 500) missing.push(`${file}: ${words} prose words (max 500)`);
         }
         if (!/```quiz/.test(body)) missing.push(`${file}: no quiz block`);
         if (!/```exercise/.test(body)) missing.push(`${file}: no exercise block`);
@@ -250,6 +262,7 @@ describe('built site', () => {
       'index.html',
       'path.html',
       'review.html',
+      'databricks.html',
       'cookbook.html',
       'glossary.html',
       'cheat-sheet.html',
@@ -636,6 +649,46 @@ describe('videos and captions', () => {
       assert.ok(html.includes(`assets/videos/${slug}.mp4`), `${page}: missing ${slug}.mp4`);
       assert.ok(html.includes(`assets/videos/${slug}.vtt`), `${page}: missing ${slug}.vtt`);
     }
+  });
+});
+
+describe('Databricks interview guide', () => {
+  const readDist = (file) => fs.readFileSync(path.join(DIST, file), 'utf8');
+
+  test('index page lists all 11 guide modules', async () => {
+    const { databricks } = await import('../content/curriculum.js');
+    const html = readDist('databricks.html');
+    assert.equal(databricks.modules.length, 11);
+    assert.equal((html.match(/class="link-row db-row"/g) || []).length, 11);
+    for (const entry of databricks.modules) {
+      assert.ok(html.includes(`href="${entry.url}"`), `index missing ${entry.url}`);
+      assert.ok(fs.existsSync(path.join(DIST, entry.url)), `missing ${entry.url}`);
+    }
+    assert.ok(html.includes('Shrey Gupta'));
+  });
+
+  test('module pages render the guide body, TOC and prev/next navigation', () => {
+    const html = readDist('databricks/foundations.html');
+    assert.ok(html.includes('<h1>Foundations</h1>'));
+    assert.ok(html.includes('id="q1-what-is-databricks-in-one-line"'));
+    assert.ok(html.includes('class="toc"'), 'missing on-this-page toc');
+    assert.ok(html.includes('class="prev-next"'));
+    const last = readDist('databricks/flashcards.html');
+    assert.ok(last.includes('<h1>Flashcards</h1>'));
+  });
+
+  test('sidebar, top nav and search expose the Databricks guide', () => {
+    const home = readDist('index.html');
+    assert.ok(home.includes('href="databricks.html"'), 'home missing guide link');
+    assert.ok(home.includes('class="top-link" href="databricks.html"'), 'top nav missing Databricks link');
+    assert.ok(home.includes('class="nav-guide"'), 'sidebar missing guide module list');
+    const module = readDist('databricks/foundations.html');
+    assert.ok(module.includes('aria-current="page"'), 'active guide link needs aria-current');
+    const source = readDist('assets/js/search-index.js');
+    const entries = JSON.parse(source.match(/window\.SEARCH_INDEX = (\[[\s\S]*\]);?\s*$/)[1]);
+    const guide = entries.filter((entry) => entry.kind === 'databricks');
+    assert.ok(guide.length >= 12, `expected 12+ databricks search entries, found ${guide.length}`);
+    assert.ok(guide.some((entry) => entry.url === 'databricks/delta-lake.html'));
   });
 });
 

@@ -8,39 +8,11 @@ tags: [spark, advanced, error-handling, data-quality, quarantine, retries]
 
 ## What is it?
 
-Error handling in Spark means deciding what happens when data is malformed or a job
-fails:
+Error handling in Spark means deciding what happens when data is malformed or a job fails: bad rows can be kept, dropped or quarantined; exceptions can be caught and retried; failed jobs can restart from a checkpoint.
 
-- Bad rows can be kept, dropped or sent to a quarantine path.
-- Exceptions can be caught and retried.
-- Failed jobs can be restarted from a checkpoint.
+## Example
 
-```python
-try:
-    df.count()
-except Exception as exc:
-    print("job failed:", exc)
-```
-
-## Why do we need it?
-
-Production data is dirty. One malformed CSV row should not kill a six-hour job. A
-transient network error should not require a manual restart. A logic error should not be
-silently swallowed.
-
-Good error handling separates three cases: retryable, bad data, and real bugs.
-
-## A simple real-world example
-
-A nightly job reads partner CSVs. Some rows have text in the amount column. Some files
-are missing. S3 occasionally times out.
-
-The job:
-
-1. Reads with `PERMISSIVE` mode and a `_corrupt_record` column.
-2. Writes bad rows to a quarantine folder.
-3. Retries transient read failures.
-4. Fails loudly if more than 5% of rows are bad.
+A nightly job reads partner CSVs. Some rows have text in the amount column, some files are missing, and S3 occasionally times out. The job reads with `PERMISSIVE` mode and a `_corrupt_record` column, writes bad rows to a quarantine folder, retries transient read failures, and fails loudly if more than 5% of rows are bad.
 
 ## How it works
 
@@ -58,34 +30,16 @@ action fails ──▶ retryable? ── yes ──▶ retry with backoff
                     no ──▶ raise and alert
 ```
 
-- Spark is lazy: many errors appear only when an action runs.
-- Parse errors happen at read time; logic and resource errors happen at actions.
-- `PERMISSIVE` keeps bad rows (with `_corrupt_record`), `DROPMALFORMED` drops them,
-  `FAILFAST` raises.
+- Spark is lazy: many errors appear only when an action runs. Parse errors happen at read time; logic and resource errors happen at actions.
+- `PERMISSIVE` keeps bad rows (with `_corrupt_record`), `DROPMALFORMED` drops them, `FAILFAST` raises.
 - `badRecordsPath` writes malformed records to files for later inspection.
-- **Spark 4 ANSI mode (default on):** a bad `cast` throws instead of returning null — use `try_cast` and `try_to_date` for dirty data. Spark 4.3 can optionally include local variables in Python UDF tracebacks (`SPARK-57271`).
+- In Spark 4 ANSI mode (default on), a bad `cast` throws instead of returning null; use `try_cast` and `try_to_date` for dirty data.
 - Retries are only safe when the write is idempotent.
+- Spark 4.3 can optionally include local variables in Python UDF tracebacks (`SPARK-57271`).
 
-## PySpark syntax
+## Code
 
-```python
-from pyspark.sql.utils import AnalysisException
-
-df = spark.read.csv(
-    path,
-    header=True,
-    schema=schema,
-    mode="PERMISSIVE",
-    columnNameOfCorruptRecord="_corrupt_record",
-)
-
-try:
-    df.write.mode("overwrite").parquet(out)
-except AnalysisException as exc:
-    print("analysis error:", exc)
-```
-
-## Commonly used code
+The input is a small CSV with one good row and one malformed row.
 
 ```python
 import os
@@ -132,25 +86,20 @@ except ValueError as exc:
     print(exc)
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 14–21 | Defines a schema with `_corrupt_record` and reads bad rows instead of failing, keeping them in that column. |
-| 24 | Splits out the malformed rows. |
-| 25 | Keeps the valid rows and removes the helper column. |
+| 1-3 | Imports `os`, `tempfile` and the functions module as `F`. |
+| 5-7 | Creates temporary paths for the CSV file and quarantine output. |
+| 9-12 | Writes a small CSV with one good row and one malformed row. |
+| 14-22 | Defines a schema with `_corrupt_record`, reads bad rows instead of failing, and caches the raw result. |
+| 24-25 | Splits out malformed rows and valid rows, dropping the helper column from the valid rows. |
+| 27-28 | Shows both groups. |
 | 30 | Stores the bad rows for inspection or reprocessing. |
+| 32-33 | Counts total and bad rows once. |
+| 35-37 | Defines a quality check that fails when more than 5% of rows are bad. |
+| 39-42 | Runs the check and prints the error message. |
 
-## Sample input
-
-```text
-orders.csv
-id,amount
-1,10.5
-2,not-a-number
-```
-
-## Expected output
+Expected output:
 
 ```output
 +---+------+
@@ -172,28 +121,10 @@ too many bad rows: 1/2
 
 - **Catching every exception and continuing**: real bugs disappear.
 - **Retrying a non-idempotent write**: duplicates appear.
-- **Assuming a bad file fails at read time**: laziness delays the error.
 - **Ignoring the bad-row rate**: a job that quietly drops 40% of data looks successful.
-- **Trying to handle errors row by row in Python**: do it with Spark filters.
-- **Not alerting**: a failed job that nobody sees is worse than a noisy one.
+- **Assuming a bad file fails at read time**: laziness delays the error.
 
-## Performance tips
-
-- Use `badRecordsPath` or a quarantine DataFrame instead of try/except per row.
-- Count bad rows once; avoid repeated full scans.
-- Retry with backoff and only for transient errors.
-- Make writes idempotent (overwrite a partition, merge on keys) before retrying.
-- Fail fast on data-quality thresholds.
-
-## Interview questions
-
-1. Why do errors often appear only at an action?
-2. Difference between `PERMISSIVE`, `DROPMALFORMED` and `FAILFAST`?
-3. When is a retry safe?
-4. How do you quarantine bad records?
-5. Which errors are retryable and which are not?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -216,8 +147,6 @@ too many bad rows: 1/2
 
 ## Summary
 
-Handle errors by category: quarantine bad data, retry safe transient failures, and fail
-loudly on real bugs. Use permissive reads with a corrupt-record column, validate
-thresholds in Spark, and make writes idempotent before retrying.
+Handle errors by category: quarantine bad data, retry safe transient failures, and fail loudly on real bugs. Use permissive reads with a corrupt-record column, validate thresholds in Spark, and make writes idempotent before retrying.
 
-See also [Error handling: bad parses and failing reads](../../cookbook.html#l-006) — to handle bad parses and failing reads gracefully.
+See also [Error handling: bad parses and failing reads](../../cookbook.html#l-006).

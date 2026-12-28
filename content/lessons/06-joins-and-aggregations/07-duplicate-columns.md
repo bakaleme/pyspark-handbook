@@ -8,57 +8,20 @@ tags: [pyspark, joins, columns]
 
 ## What is it?
 
-After a join, the result can contain two columns with the same name, for example `employees.name` and `departments.name`. Spark allows this in the schema, but a plain reference like `select("name")` becomes ambiguous and fails with an `AnalysisException`.
+After a join, the result can contain two columns with the same name, for example `employees.name` and `departments.name`. Spark allows this in the schema, but a plain reference like `select("name")` becomes ambiguous and raises an `AnalysisException`.
 
-```python
-joined.select("name")            # ambiguous: which name?
-joined.select("employees.name")  # clear
-```
+## Example
 
-## Why do we need it?
-
-Joins are where duplicate names appear. Ignoring the problem leads to confusing errors or, worse, silently dropping one of the columns with `drop("name")`. Clear aliasing keeps reports readable and prevents bugs in long pipelines.
-
-## A simple real-world example
-
-An employees table and a departments table both have a `name` column. A report wants both: employee name and department name. They must be renamed to `employee_name` and `department_name`.
+An employees table and a departments table both have a `name` column. A report wants both: the employee name and the department name. They must be qualified and renamed to `employee_name` and `department_name`.
 
 ## How it works
 
-<figure class="concept-figure">
-  <div class="flow-row"><span class="flow-box">employees: id, name, dept_id</span><span class="flow-arrow">join on dept_id →</span><span class="flow-box">departments: dept_id, name</span></div>
-  <div class="flow-row"><span class="flow-box">result: id, name, dept_id, name</span><span class="flow-arrow">→ select qualifiers/aliases →</span><span class="flow-box flow-box-accent">id, employee_name, dept_id, department_name</span></div>
-  <figcaption>Joining on a key merges only that key; other equal names survive twice.</figcaption>
-</figure>
+- Joining with `on="key"` merges the key column, so it appears once.
+- Every other column from both sides is kept, even when names collide.
+- A name reference is ambiguous when more than one column matches.
+- Disambiguate with a table qualifier (`employees.name`), by aliasing, or by renaming or dropping before the join.
 
-- When you join with `on="key"`, the key column is merged and appears once.
-- Every other column from both sides is kept, even if names collide.
-- A name reference is ambiguous if more than one column matches.
-- You can disambiguate with a table qualifier (`employees.name`), by aliasing, or by dropping/renaming before the join.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import functions as F
-
-joined = employees.join(departments, "dept_id")
-
-joined.select("name")                       # fails: ambiguous
-joined.select("employees.name")             # qualified string
-joined.select(F.col("employees.name"))      # qualified Column
-joined.select(F.col("departments.name"))
-
-# Rename before or after
-joined.select(
-    F.col("employees.name").alias("employee_name"),
-    F.col("departments.name").alias("department_name"),
-)
-
-# Rename one side before joining
-employees.withColumnRenamed("name", "employee_name").join(departments, "dept_id")
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import functions as F
@@ -78,8 +41,6 @@ joined.select(
 ).show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports Spark functions. |
@@ -91,16 +52,7 @@ joined.select(
 | 14 | Uses the other qualifier and renames the department name. |
 | 15 | Shows two clearly named columns. |
 
-## Sample input
-
-```text
-employees                     departments
-id | name | dept_id           dept_id | name
-1  | Ada  | 10                10      | Engineering
-2  | Bola | 20                20      | Sales
-```
-
-## Expected output
+Expected output:
 
 ```output
 +-------------+---------------+
@@ -113,29 +65,12 @@ id | name | dept_id           dept_id | name
 
 ## Common mistakes
 
-- **`select("name")` after the join**: ambiguous, it raises an error.
-- **`drop("name")`**: removes every column with that name, not just one. Rename first.
-- **Self join without aliases**: qualifiers cannot distinguish the two sides.
-- **Aliasing the joined DataFrame and thinking the inner qualifiers disappear**: reference the original table names.
-- **Assuming joining on a key list keeps only one copy of every same-named column**: only the key columns are merged.
-- **Case differences**: Spark's default resolution is case-insensitive for column names, which can create surprises.
+- **`select("name")` after the join.** It is ambiguous and raises an error.
+- **`drop("name")`.** It removes every column with that name, not just one. Rename first.
+- **A self join without aliases.** There are no qualifiers to tell the two sides apart.
+- **Assuming a key list merges every same-named column.** Only the key columns are merged.
 
-## Performance tips
-
-- Select and rename early: fewer columns move through the shuffle.
-- Avoid `select("*")` after joins; it drags every duplicate along.
-- Rename before a join when the names are known, so downstream code is simple.
-- Column pruning works better with clear, unique names.
-
-## Interview questions
-
-1. Why do duplicate column names appear after a join?
-2. How do you reference one of two same-named columns?
-3. What does `drop("name")` do when two columns share the name?
-4. How does joining on a key list differ from joining on a condition?
-5. How would you avoid duplicates when joining a table to itself?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -158,6 +93,6 @@ id | name | dept_id           dept_id | name
 
 ## Summary
 
-Joins keep every non-key column, so equal names can appear twice. Qualify with table aliases, rename with `alias`, and never `drop` a duplicated name unless you mean to remove both. Clean names early keep pipelines readable.
+Joins keep every non-key column, so equal names can appear twice. Qualify with table aliases and rename with `alias`; never `drop` a duplicated name unless you mean to remove both.
 
 See also [Handle duplicate columns after a join](../../cookbook.html#e-012) — to handle duplicate columns after a join.

@@ -300,3 +300,24 @@ export const site = {
   description: 'PySpark 4.3 lessons, runnable examples and practice questions.',
   version: '4.3.0',
 };
+
+// Databricks interview guide: teacher-style notes for the 100-question deck by
+// Shrey Gupta / PrepNPlaced (Data Engineer Edition 2026). Markdown lives in
+// content/databricks/ and each module renders at databricks/<slug>.html.
+export const databricks = {
+  title: 'Databricks interview guide',
+  source: 'Based on the 20-page “Databricks Interview Q&A” deck by Shrey Gupta / PrepNPlaced (Data Engineer Edition 2026).',
+  modules: [
+    { id: 1, slug: 'foundations', file: '01-foundations.md', title: 'Foundations', summary: 'Lakehouse, compute, cost and how Databricks is put together', meta: 'Q1–Q10' },
+    { id: 2, slug: 'spark-execution', file: '02-spark-execution.md', title: 'How Spark executes your code', summary: 'Jobs, stages, tasks, laziness, narrow vs wide, the Spark UI', meta: 'Q11–Q15' },
+    { id: 3, slug: 'joins-skew-aqe', file: '03-joins-skew-aqe.md', title: 'Joins, skew and AQE', summary: 'Join strategies, adaptive execution, skew, spill and caching', meta: 'Q16–Q20' },
+    { id: 4, slug: 'delta-lake', file: '04-delta-lake.md', title: 'Delta Lake', summary: 'Transaction log, ACID, time travel, MERGE and maintenance', meta: 'Q21–Q37' },
+    { id: 5, slug: 'layout-medallion', file: '05-layout-medallion.md', title: 'Layout and the medallion architecture', summary: 'Liquid clustering, data skipping, bronze, silver and gold', meta: 'Q38–Q48' },
+    { id: 6, slug: 'ingestion-streaming', file: '06-ingestion-streaming.md', title: 'Ingestion and streaming', summary: 'Auto Loader, schema evolution and Structured Streaming', meta: 'Q49–Q59' },
+    { id: 7, slug: 'lakeflow-cdc', file: '07-lakeflow-cdc.md', title: 'Lakeflow, CDC and SCD Type 2', summary: 'Declarative pipelines, expectations and change history', meta: 'Q60–Q69' },
+    { id: 8, slug: 'governance-jobs-cicd', file: '08-governance-jobs-cicd.md', title: 'Governance, jobs and CI/CD', summary: 'Unity Catalog, permissions, Lakeflow Jobs, bundles and testing', meta: 'Q70–Q80' },
+    { id: 9, slug: 'coding-round', file: '09-coding-round.md', title: 'Coding round', summary: 'SQL and PySpark questions, worked step by step', meta: 'Q81–Q84' },
+    { id: 10, slug: 'scenarios-rapid-fire', file: '10-scenarios-rapid-fire.md', title: 'Scenarios, rapid-fire and cheat sheet', summary: 'Incident scenarios, one-line answers and numbers to remember', meta: 'Q85–Q100' },
+    { id: 11, slug: 'flashcards', file: 'flashcards.md', title: 'Flashcards', summary: 'Active recall cards for the whole guide', meta: '62 cards' },
+  ].map((entry) => ({ ...entry, url: `databricks/${entry.slug}.html` })),
+};

@@ -8,60 +8,33 @@ tags: [project, window-functions, analytics]
 
 ## What is it?
 
-An analytics project built entirely with window functions:
-
-- rank products inside each category by revenue
-- keep the top N per category
-- compute month-over-month growth per category
+An analytics project built entirely with window functions: rank products inside each category by revenue, keep the top N per category, and compute month-over-month growth per category.
 
 **Requirements**
 
 - Load sales with `sale_id`, `product`, `category`, `sale_date`, `amount`.
 - Aggregate revenue per product and category.
-- Rank with `dense_rank`, breaking ties deterministically by product name.
+- Rank with `dense_rank`, breaking ties by product name.
 - Return at most `top_n` products per category (default 3).
-- Compute monthly revenue per category and the growth percentage vs the previous month.
-- Sort every output so results are reproducible.
+- Compute monthly revenue per category and growth versus the previous month, sorted for reproducibility.
 
-## Why do we need it?
+## Example
 
-This is the shape of most analytics work: "best per group", "trend over time", "top N".
-Window functions solve all three without collapsing rows or writing self-joins. The project
-also shows the two classic traps: a non-deterministic order and a `lag` that returns null for
-the first month.
-
-## A simple real-world example
-
-A category manager asks: "Which products lead each category, and is the category growing?"
-The first question is a rank per partition; the second is a `lag` over monthly totals. One
-sales table answers both, and the output can feed a dashboard directly.
+A category manager asks which products lead each category and whether the category is growing. The first question is a rank per partition; the second is a `lag` over monthly totals, so one sales table answers both.
 
 ## How it works
 
 1. Build and type the sales data.
-2. Aggregate to product level.
-3. Rank inside `category`.
-4. Filter to top N.
-5. Aggregate to category/month.
-6. Compare each month with the previous one using `lag`.
+2. Aggregate to product level, rank inside `category` and filter to top N.
+3. Aggregate to category/month and compare each month with the previous one using `lag`.
 
 ```diagram
 {"name": "partitions", "caption": "The window splits sales by category; ranking and running calculations restart in each partition.", "alt": "Sales rows split into category partitions, each processed with its own window"}
 ```
 
-The window matters more than the function. `partitionBy("category")` restarts the rank per
-category; `orderBy("month")` gives `lag` a meaningful previous row.
+The window matters more than the function: `partitionBy("category")` restarts the rank per category, and `orderBy("month")` gives `lag` a meaningful previous row.
 
-## PySpark syntax
-
-```python
-w = Window.partitionBy("category").orderBy(F.col("revenue").desc())
-df.withColumn("rank", F.dense_rank().over(w))
-df.withColumn("prev", F.lag("revenue").over(Window.partitionBy("category").orderBy("month")))
-df.withColumn("running", F.sum("amount").over(w.rowsBetween(Window.unboundedPreceding, Window.currentRow)))
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -117,46 +90,15 @@ print("month over month")
 monthly_growth(sales).show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 1–2 | Imports windows and functions. |
-| 5 | Defines a helper that creates the sample data. |
-| 6–18 | Builds eight sales rows across two categories and two months. |
-| 19 | Converts the date string to a real date. |
-| 22 | Ranking function with a configurable top N. |
-| 23 | Aggregates revenue to one row per product. |
-| 24 | Window: per category, highest revenue first, product name as tie-breaker. |
-| 26 | Adds the dense rank. |
-| 27 | Keeps only the top N. |
-| 28 | Sorts the output. |
-| 32 | Growth function. |
-| 33–35 | Groups by category and month. |
-| 36 | Window ordered by month inside each category. |
-| 38 | Pulls the previous month's revenue. |
-| 41 | Computes the percentage change and rounds it. |
-| 43 | Sorts the trend table. |
-| 47–51 | Runs both functions and prints their outputs. |
+| 1-2 | Imports `Window` and Spark functions. |
+| 5-19 | `build_sales` creates eight sales rows across two categories and two months and parses the date. |
+| 22-29 | `product_rankings` aggregates revenue per product, ranks inside each category with a product-name tie-breaker, filters to top N and sorts. |
+| 32-44 | `monthly_growth` aggregates category/month revenue, adds the `lag` previous revenue and computes rounded growth percent. |
+| 47-51 | Builds the data, runs both functions and shows their outputs. |
 
-## Sample input
-
-```text
-+-------+-------+-----------+----------+------+
-|sale_id|product|   category| sale_date|amount|
-+-------+-------+-----------+----------+------+
-|      1| Laptop|Electronics|2024-01-05|1200.0|
-|      2|  Phone|Electronics|2024-01-06| 800.0|
-|      3|   Desk|  Furniture|2024-01-07| 300.0|
-|      4|  Chair|  Furniture|2024-01-08| 150.0|
-|      5| Laptop|Electronics|2024-02-02|1100.0|
-|      6|  Phone|Electronics|2024-02-03| 900.0|
-|      7|   Desk|  Furniture|2024-02-04| 350.0|
-|      8|  Chair|  Furniture|2024-02-05| 200.0|
-+-------+-------+-----------+----------+------+
-```
-
-## Expected output
+Expected output:
 
 ```output
 top products per category
@@ -181,50 +123,12 @@ month over month
 
 ## Common mistakes
 
-- **Ranking without a tie-breaker.** Results change between runs.
-- **Using `rank` instead of `dense_rank` for "top N products".** Ties can push the cutoff.
-- **Partitioning by the wrong column.** Ranking globally instead of per category.
-- **Dividing by a null previous value.** The first month has no previous month; handle it with
-  `F.when(F.col("prev_revenue").isNotNull(), ...)`.
-- **Forgetting that `lag` is per partition.** Without `partitionBy`, the first row of a new
-  category inherits the last row of the previous one.
-- **Rounding too early.** Round only for display.
+- Ranking without a tie-breaker, so results change between runs.
+- Using `rank` instead of `dense_rank` for top N, where ties can push the cutoff.
+- Partitioning by the wrong column, which ranks globally instead of per category.
+- Dividing by a null previous value for the first month; guard it with `F.when`.
 
-## Performance tips
-
-- Aggregate before windowing: the window then runs on far fewer rows.
-- Reuse a `WindowSpec` when several columns share it.
-- Filter before the window when the filter does not depend on it.
-- Keep the partition key reasonably sized; one giant partition is one task.
-- For top N on huge data, consider `distinct`/aggregate first, then window.
-
-## Interview questions
-
-**1. Why aggregate before ranking?**
-
-The rank is per product, so the product grain is enough. Ranking the raw sale rows would rank individual sales, not products, and the window would process many more rows.
-
-**2. What does `lag` return for the first month?**
-
-Null, because there is no previous row in the partition. The growth is null too, which is usually correct; a dashboard can display "n/a".
-
-**3. `dense_rank` vs `rank` here?**
-
-`dense_rank` gives consecutive positions (1, 2, 3) even with ties. With `rank`, a tie at 1 would make the next product 3, and "top 3" could return only two products. Both are defensible; the choice must be stated.
-
-**4. How would you compute a 3-month moving average?**
-
-Add a frame: `F.avg("revenue").over(w.rowsBetween(-2, 0))`. `rowsBetween` counts rows; `rangeBetween` counts value ranges.
-
-**5. How do you handle categories with one month only?**
-
-`lag` returns null, so guard the division, or `fillna` for the previous value when 0 is acceptable. Never divide by null without a `when`.
-
-**6. Why is the output sorted in the function?**
-
-Tests and demos should be deterministic. `orderBy` before returning makes comparisons stable.
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -245,6 +149,7 @@ Tests and demos should be deterministic. `orderBy` before returning makes compar
 }
 ```
 
+Tests for the analytics functions (assuming they live in `analytics.py`):
 
 ```python
 import pytest
@@ -283,6 +188,6 @@ Run with `pytest -q`. Then add a `running_total(sales)` function using `rowsBetw
 
 ## Summary
 
-Windows turn "per group, in order" into a single expression. The recipe: aggregate to the right grain, partition by the group, order deterministically, and guard the first row. Rank, top N and trend are the same three steps repeated.
+Windows turn "per group, in order" into a single expression. Aggregate to the right grain, partition by the group, order deterministically, and guard the first row; rank, top N and trend repeat those steps.
 
 See also [Month-over-month growth](../../cookbook.html#f-014) — to measure month-over-month growth with windows.

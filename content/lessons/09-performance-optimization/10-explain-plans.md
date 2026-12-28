@@ -8,41 +8,11 @@ tags: [spark, performance, explain, physical-plan, debugging]
 
 ## What is it?
 
-`explain()` prints the plan Spark will execute: how it scans, filters, joins,
-aggregates and shuffles your data.
+`explain()` prints the plan Spark will execute: how it scans, filters, joins, aggregates and shuffles your data. It is the first tool to open when a job is slow.
 
-```python
-df.explain()
-df.explain("extended")
-df.explain("formatted")
-```
+## Example
 
-It is the first tool to open when a job is slow.
-
-## Why do we need it?
-
-The code you write is not the plan that runs. Catalyst rewrites it, AQE can change it,
-and joins can become shuffles you did not expect.
-
-The plan answers concrete questions:
-
-- Is this join broadcast or shuffled?
-- Did my filter reach the scan?
-- How many exchanges (shuffles) are there?
-- Is the aggregation partial before the shuffle?
-
-## A simple real-world example
-
-A join takes 40 minutes. `explain()` shows:
-
-```text
-SortMergeJoin [customer_id], [customer_id]
-:- Exchange hashpartitioning(customer_id, 200)
-+- Exchange hashpartitioning(customer_id, 200)
-```
-
-Two shuffles. The customers table is only 5 MB, so adding `broadcast(customers)` turns it
-into a `BroadcastHashJoin` with one exchange removed. The job drops to 6 minutes.
+A join takes 40 minutes. `explain()` shows two `Exchange` nodes and a `SortMergeJoin`. The customers table is only 5 MB, so adding `broadcast(customers)` turns it into a `BroadcastHashJoin` and removes one shuffle; the job drops to 6 minutes.
 
 ## How it works
 
@@ -72,16 +42,9 @@ Read it **bottom-up**: data starts at the scan and flows up to the result.
 | `Window` | Window function, usually after a shuffle |
 | `AdaptiveSparkPlan` | AQE wrapper; `isFinalPlan` shows if it is settled |
 
-## PySpark syntax
+## Code
 
-```python
-df.explain()              # physical plan
-df.explain("extended")    # logical and physical
-df.explain("formatted")   # tree with details
-df.explain("cost")        # estimates
-```
-
-## Commonly used code
+The input is three orders and two customers.
 
 ```python
 from pyspark.sql import functions as F
@@ -101,23 +64,15 @@ print("--- broadcast join ---")
 orders.join(F.broadcast(customers), "customer_id").explain()
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
-| 12 | Prints the plan for a regular join; look for Exchange and SortMergeJoin. |
-| 15 | Prints the plan when the small side is broadcast; look for BroadcastHashJoin. |
+| 1 | Imports the functions module as `F`. |
+| 3-6 | Creates a small orders DataFrame. |
+| 7-9 | Creates a small customers DataFrame. |
+| 11-12 | Prints the plan for a regular join; look for `Exchange` and `SortMergeJoin`. |
+| 14-15 | Prints the plan when the small side is broadcast; look for `BroadcastHashJoin`. |
 
-## Sample input
-
-```text
-orders: 3 rows (order_id, customer_id, amount)
-customers: 2 rows (customer_id, name)
-```
-
-## Expected output
+Expected output:
 
 ```output
 --- shuffled join ---
@@ -140,35 +95,14 @@ AdaptiveSparkPlan isFinalPlan=false
       +- Scan ...
 ```
 
-The exact plan text differs by version and data source.
-
 ## Common mistakes
 
 - **Reading the plan top-down**: start at the scan.
 - **Ignoring `Exchange`**: each one is a shuffle.
 - **Assuming the plan is final with AQE on**: check `isFinalPlan`.
-- **Only reading `explain()`**: the Spark UI SQL tab shows the executed plan with
-  metrics.
-- **Forgetting that cached DataFrames hide the source plan**: unpersist when debugging.
-- **Trusting row estimates**: they can be far from reality.
+- **Only reading `explain()`**: the Spark UI SQL tab shows the executed plan with metrics.
 
-## Performance tips
-
-- Count the `Exchange` nodes; fewer is usually better.
-- Check for `BroadcastHashJoin` when one side is small.
-- Check `PushedFilters` and `PartitionFilters` on scans.
-- Confirm `partial_` aggregates before the shuffle.
-- Compare plans before and after a change; keep the faster one.
-
-## Interview questions
-
-1. How do you read a physical plan?
-2. What does an `Exchange` node represent?
-3. What is the difference between `SortMergeJoin` and `BroadcastHashJoin`?
-4. What does `partial_sum` mean in a plan?
-5. Why can the plan change between `explain()` and execution?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -191,8 +125,6 @@ The exact plan text differs by version and data source.
 
 ## Summary
 
-An explain plan shows what Spark will actually do. Read it bottom-up, count exchanges,
-check join strategies and confirm pushdown. It is the fastest way to find a missing
-broadcast or an unnecessary shuffle.
+An explain plan shows what Spark will actually do. Read it bottom-up, count exchanges, check join strategies and confirm pushdown. It is the fastest way to find a missing broadcast or an unnecessary shuffle.
 
-See also [The Spark UI](spark-ui.html) — for viewing the same execution in the Spark UI.
+See also [The Spark UI](spark-ui.html).

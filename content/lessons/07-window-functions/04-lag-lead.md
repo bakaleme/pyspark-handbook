@@ -8,27 +8,11 @@ tags: [pyspark, window-functions, lag, lead]
 
 ## What is it?
 
-- `lag(col, offset=1, default=None)` returns the value from `offset` rows **before** the current row.
-- `lead(col, offset=1, default=None)` returns the value from `offset` rows **after** it.
+`lag(col, offset=1, default=None)` returns the value from `offset` rows before the current row. `lead(col, offset=1, default=None)` returns the value from `offset` rows after it. Both need an ordered window, and the boundary returns the default (null unless you pass one).
 
-```python
-F.lag("revenue").over(w)
-F.lead("revenue").over(w)
-```
+## Example
 
-Both need an ordered window. The first row of each partition has no previous row, so `lag` returns the default (null unless you provide one).
-
-## Why do we need it?
-
-Many questions are about change over time: month-over-month growth, the previous status of an order, the time between two events. `lag` and `lead` put the neighbouring value on the same row, so you can subtract or compare without a self join.
-
-## A simple real-world example
-
-Monthly revenue: 100, 150, 120.
-
-- previous revenue: null, 100, 150
-- next revenue: 150, 120, null
-- growth: null, 50, -30
+Monthly revenue 100, 150, 120 gives previous revenue null, 100, 150 and growth null, 50, -30. `lag` and `lead` put neighbouring values on the same row without a self join.
 
 ## How it works
 
@@ -44,21 +28,7 @@ Monthly revenue: 100, 150, 120.
 3. At the boundary, it returns the default value.
 4. The partition resets the lookback: a new customer starts fresh.
 
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-w = Window.partitionBy("customer_id").orderBy("txn_time")
-
-F.lag("amount").over(w)                    # previous row
-F.lag("amount", 2).over(w)                 # two rows back
-F.lag("amount", 1, 0).over(w)              # default 0 at the boundary
-F.lead("amount").over(w)                   # next row
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -78,8 +48,6 @@ result = sales.select(
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -94,16 +62,7 @@ result.show()
 | 14 | Closes the projection. |
 | 15 | Shows the result. |
 
-## Sample input
-
-```text
-month   | revenue
-2024-01 | 100.0
-2024-02 | 150.0
-2024-03 | 120.0
-```
-
-## Expected output
+Expected output:
 
 ```output
 +-------+-------+------------+------------+------+
@@ -117,29 +76,12 @@ month   | revenue
 
 ## Common mistakes
 
-- **No `orderBy`**: "previous" has no meaning and results are arbitrary.
-- **No `partitionBy`** when comparing per customer: values leak across groups.
-- **Forgetting the boundary default**: the first row's growth is null, not 0.
-- **Filtering before the window**: the "previous" row may have been removed.
-- **Non-ISO date strings**: ordering by text gives the wrong chronological order.
-- **Assuming `lag` skips nulls**: it does not; it counts rows, including null ones.
+- **No `orderBy`.** "Previous" has no meaning and results are arbitrary.
+- **No `partitionBy`** when comparing per customer. Values leak across groups.
+- **Forgetting the boundary default.** The first row's growth is null, not 0.
+- **Assuming `lag` skips nulls.** It counts rows, including null ones.
 
-## Performance tips
-
-- Lag and lead need the same shuffle and sort as other window functions; filter first.
-- Reuse the window spec across several lag/lead calls.
-- For "time since previous event", `lag` plus timestamp subtraction is cheaper than a self join.
-- Partition skew is the main risk with popular keys.
-
-## Interview questions
-
-1. How do you compute month-over-month growth?
-2. What is the difference between `lag` and `lead`?
-3. What does `lag` return for the first row of a partition?
-4. Does `lag` skip null values?
-5. How would you compute the time between consecutive events per user?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

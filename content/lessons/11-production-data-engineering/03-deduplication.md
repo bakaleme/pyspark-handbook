@@ -8,36 +8,11 @@ tags: [spark, production, deduplication, window-functions, data-quality]
 
 ## What is it?
 
-**Deduplication** removes repeated records from a dataset.
+**Deduplication** removes repeated records from a dataset. There are three common kinds: exact duplicates with `distinct()`, duplicates by key with `dropDuplicates(...)`, and keeping the latest version of a key with a window.
 
-```python
-df.distinct()
-df.dropDuplicates(["order_id"])
-df.dropDuplicatesWithinWatermark(["event_id"])
-```
+## Example
 
-There are different kinds: exact duplicates, duplicates by key, and "keep the latest
-version of a key".
-
-## Why do we need it?
-
-Duplicates creep in everywhere:
-
-- A source system retries a write.
-- A join fans out rows.
-- A stream reprocesses a batch after a restart.
-- A file is ingested twice.
-
-Left alone, duplicates inflate counts, sums and dashboards, and break joins that expect
-one row per key.
-
-## A simple real-world example
-
-A payments table has three rows for transaction `T-100`: one pending, one failed, one
-captured, each with a different `updated_at`. A plain `dropDuplicates(["txn_id"])` keeps
-an arbitrary one, maybe the failed row.
-
-A window that orders by `updated_at` descending keeps the captured row, deterministically.
+A payments table has three rows for transaction `T-100`: pending, failed and captured, each with a different `updated_at`. A plain `dropDuplicates(["txn_id"])` keeps an arbitrary one, maybe the failed row; a window ordered by `updated_at` descending keeps the captured row deterministically.
 
 ## How it works
 
@@ -48,23 +23,10 @@ A window that orders by `updated_at` descending keeps the captured row, determin
 - `distinct()` compares every column. Add a timestamp and nothing is a duplicate.
 - `dropDuplicates(cols)` keeps one arbitrary row per key combination.
 - `row_number()` over a window ranks rows per key; keep rank 1.
-- `groupBy` with an aggregate can merge duplicates (for example sum amounts).
+- A window dedupe shuffles rows by key so all copies meet in one partition.
 - Streaming dedupe needs a watermark to bound state.
 
-## PySpark syntax
-
-```python
-df.distinct()
-df.dropDuplicates()
-df.dropDuplicates(["order_id"])
-
-from pyspark.sql.window import Window
-
-w = Window.partitionBy("order_id").orderBy(F.col("updated_at").desc())
-latest = df.withColumn("rn", F.row_number().over(w)).filter("rn = 1").drop("rn")
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import functions as F
@@ -89,24 +51,16 @@ latest = df.withColumn("rn", F.row_number().over(w)).filter("rn == 1").drop("rn"
 latest.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
+| 1-2 | Imports functions and `Window`. |
+| 4-12 | Creates four payment rows and parses the timestamp. |
+| 14-16 | Prints the row count, exact-duplicate count and one-row-per-key count. |
 | 18 | Groups rows by transaction and orders newest first. |
-| 19 | Numbers rows 1, 2, 3 inside each group (`row_number`), keeps rank 1 (the newest row), and removes the helper `rn` column. |
+| 19 | Numbers rows per group, keeps rank 1 and drops the helper column. |
+| 20 | Shows the latest row per transaction. |
 
-## Sample input
-
-```text
-txn_id | status   | updated_at
-T-100  | pending  | 2024-01-15 10:00:00
-T-100  | failed   | 2024-01-15 10:05:00
-T-100  | captured | 2024-01-15 10:10:00
-T-101  | captured | 2024-01-15 11:00:00
-```
-
-## Expected output
+Expected output:
 
 ```output
 rows: 4
@@ -123,31 +77,12 @@ one row per key: 2
 
 ## Common mistakes
 
-- **Assuming which row `dropDuplicates` keeps**: it is arbitrary.
-- **Adding a timestamp before `distinct`**: no two rows match anymore.
-- **Deduplicating after a fan-out join**: fix the join key or aggregate first.
-- **Null keys**: all nulls are one key. Decide how to handle them.
-- **No tie-breaker in the window**: equal timestamps still produce an arbitrary winner.
-- **Streaming dedupe without a watermark**: unbounded state.
-- **Deduplicating everything instead of the key**: expensive and may drop valid rows.
+- Assuming which row `dropDuplicates` keeps; it is arbitrary.
+- Adding a timestamp before `distinct()`, so no two rows match.
+- Having no tie-breaker in the window order, so equal timestamps still pick an arbitrary winner.
+- Deduplicating streaming data without a watermark, which grows state without bound.
 
-## Performance tips
-
-- Deduplicate as early as possible.
-- Use `dropDuplicates(["key"])` when any row is fine; it is cheaper than a window.
-- A window dedupe needs a shuffle by key; keep the key cardinality reasonable.
-- Add a deterministic tie-breaker (id) to the window order.
-- In streams, use `dropDuplicatesWithinWatermark`.
-
-## Interview questions
-
-1. Difference between `distinct` and `dropDuplicates`?
-2. Which duplicate does `dropDuplicates` keep?
-3. How do you keep the latest row per key deterministically?
-4. Why does a window dedupe shuffle data?
-5. How does streaming dedupe bound its state?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -170,8 +105,6 @@ one row per key: 2
 
 ## Summary
 
-Deduplication is not one operation. `distinct` removes exact copies, `dropDuplicates`
-keeps an arbitrary row per key, and a window keeps a deterministic one. Deduplicate early,
-choose the survivor explicitly, and bound streaming state with a watermark.
+`distinct` removes exact copies, `dropDuplicates` keeps an arbitrary row per key, and a window keeps a deterministic one. Deduplicate early, choose the survivor explicitly, and bound streaming state with a watermark.
 
 See also [Deduplicate raw events](../../cookbook.html#k-003) — to deduplicate raw events before loading.

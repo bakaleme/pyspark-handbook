@@ -8,78 +8,20 @@ tags: [spark, production, monitoring, debugging, metrics, alerting]
 
 ## What is it?
 
-**Monitoring** watches a pipeline while it runs: metrics, logs and alerts.
-**Debugging** finds the cause when something is wrong.
+**Monitoring** watches a pipeline while it runs through metrics, logs and alerts; **debugging** finds the cause when something is wrong. Monitoring answers whether data is fresh, complete, correct and on time; debugging answers why it is late, empty, wrong or failed.
 
-```text
-monitoring: is the data fresh, complete, correct and on time?
-debugging:  why is it late, empty, wrong or failed?
-```
+## Example
 
-## Why do we need it?
-
-Pipelines fail in quiet ways. A job succeeds but writes zero rows. A partition stops
-updating. Runtime doubles every week.
-
-Without monitoring you learn from a user complaint. With it, you learn from an alert and
-have the evidence to fix the cause.
-
-## A simple real-world example
-
-A dashboard shows yesterday's revenue. An alert fires: the orders table has not changed
-in 3 hours. The engineer checks the metrics:
-
-- Last successful run: 3 hours ago.
-- Input rows: 0.
-- Upstream file: missing.
-
-The pipeline was fine. The source export failed. The alert pointed to the real problem in
-minutes.
+A dashboard shows yesterday's revenue and an alert fires because the orders table has not changed in three hours. The metrics show zero input rows and a missing upstream file, so the engineer sees within minutes that the source export failed, not the pipeline.
 
 ## How it works
 
-```text
-each run ──▶ metrics (rows, freshness, duration, quality, status) ──▶ metrics table
-                    │
-                    ├── dashboards
-                    └── alerts (freshness, volume drop, failures)
+- Track freshness, volume, quality, duration and failures on every run.
+- Store metrics in a table and alert on thresholds tied to the SLA.
+- Debug with evidence: read the error, check the input (exists, empty, schema changed), run on a small sample, read `explain()` and the Spark UI, and compare with the last good run.
+- Spark 4.3 Spark Connect REST endpoints expose operation IDs for request attribution; Databricks Query Profile gives query-level timing and execution evidence.
 
-failure ──▶ logs + Spark UI + metrics ──▶ root cause ──▶ fix ──▶ rerun
-```
-
-Track these signals:
-
-| Signal | Question |
-| --- | --- |
-| Freshness | When was the newest record written? |
-| Volume | Is the row count in the expected range? |
-| Quality | Did the checks pass? |
-| Duration | Is the run getting slower? |
-| Failures | Did the job fail, and where? |
-
-Debugging order:
-
-1. Read the error and the stack trace.
-2. Check the input: does the file or table exist? Is it empty? Did the schema change?
-3. Run the query on a small sample.
-4. Read `explain()` and the Spark UI: skew, spill, shuffle.
-5. Compare with the last successful run.
-
-**Spark 4.3 / Databricks:** Spark Connect REST endpoints expose operation IDs for end-to-end request attribution across client and server. On Databricks, Databricks Query Profile provides query-level timing and execution evidence.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import functions as F
-
-metrics = spark.createDataFrame(
-    [(run_id, "orders", rows, str(max_ts), duration, "success")],
-    ["run_id", "dataset", "rows", "max_updated_at", "duration_s", "status"],
-)
-metrics.write.mode("append").parquet(metrics_path)
-```
-
-## Commonly used code
+## Code
 
 ```python
 import os
@@ -117,25 +59,18 @@ if lag_minutes > 60:
 spark.read.parquet(metrics_path).show(truncate=False)
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 18 | Counts the output rows for the volume metric. |
-| 19 | Finds the newest timestamp for freshness. |
-| 28 | Converts the age of the newest record to minutes. |
-| 30–31 | Fails the run when the data is too old. |
+| 1-5 | Imports path, time, datetime and Spark helpers. |
+| 7-8 | Creates a temporary directory and metrics path. |
+| 10-11 | Sets a run id and records the start time. |
+| 13-16 | Builds a small orders DataFrame with timestamps five minutes old. |
+| 18-20 | Counts rows, finds the newest timestamp and measures duration. |
+| 22-26 | Writes a metrics row with run id, dataset, volume, freshness, duration and status. |
+| 28-31 | Computes freshness lag in minutes and fails when it exceeds 60. |
+| 33 | Reads and shows the metrics table. |
 
-## Sample input
-
-```text
-orders
-id | updated_at
-1  | now - 5 minutes
-2  | now - 5 minutes
-```
-
-## Expected output
+Expected output:
 
 ```output
 freshness lag (minutes): 5.0
@@ -149,31 +84,12 @@ freshness lag (minutes): 5.0
 
 ## Common mistakes
 
-- **Only alerting on job failure**: a successful but empty run is worse.
-- **No freshness check**: stale data looks fine.
-- **No run id**: logs from different runs mix.
-- **Alert fatigue**: too many low-value alerts get ignored.
-- **Debugging by guessing**: check input, plan and UI first.
-- **Not keeping metrics history**: you cannot see a slow regression.
-- **Logging full DataFrames**: slow and risky. Log counts and samples.
+- Alerting only on job failure; a successful but empty run is worse.
+- Skipping a freshness check, so stale data looks fine.
+- Logging full DataFrames, which is slow and risky; log counts and samples.
+- Debugging by guessing instead of checking input, plan and UI first.
 
-## Performance tips
-
-- Compute metrics in the same pass when possible; each count is a job.
-- Cache a DataFrame if you count it several times.
-- Keep alert thresholds tied to the SLA, not to fear.
-- Sample logs instead of logging everything.
-- Store metrics in a small table and keep them cheap to query.
-
-## Interview questions
-
-1. Which metrics would you monitor for a daily pipeline?
-2. How do you detect stale data?
-3. What is the difference between a failed run and a bad run?
-4. How do you debug an out-of-memory failure?
-5. Why is a run id useful in logs and metrics?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -196,8 +112,6 @@ freshness lag (minutes): 5.0
 
 ## Summary
 
-Monitor freshness, volume, quality, duration and failures; keep the metrics; alert on
-what matters. When something breaks, debug with evidence: input, sample, explain plan,
-Spark UI and the last good run.
+Monitor freshness, volume, quality, duration and failures, keep the metrics, and alert on what matters. When something breaks, debug with evidence: input, sample, explain plan, Spark UI and the last good run.
 
 See also [Production Failure Recovery](production-failure-recovery.html) — for recovering when a production job fails.

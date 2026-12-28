@@ -10,13 +10,14 @@ A free, static-site course that takes you from zero Spark knowledge to job-ready
 | --- | --- |
 | Learning path | **5 stages** group the 13 modules into a guided journey, each with clear outcomes — see `path.html` |
 | Curriculum | 13 modules, 121 lessons — in learning order, each with a quiz and a coding exercise |
-| Lesson loop | Every lesson follows **Understand → See → Build → Make it stick**, with a key-idea callout and a “Teach it back” self-explanation box |
+| Lesson format | Short lessons: **What is it? → Example → How it works → Code → Common mistakes → Practice → Summary**, with a diagram or video, a quiz and an exercise |
 | Cookbook | 199 Spark-4.3-executed examples across Categories A–N, searchable and filterable by category and difficulty |
 | Videos | 23 custom animated fframes videos, with burned-in captions, WebVTT caption tracks, chapter scrubbing and Mediabunny thumbnails |
 | Glossary | 69 terms, explained in plain English |
 | Cheat sheet | 1 page with the functions and patterns you reach for most |
 | Projects | 6 end-to-end projects, from CSV-to-Parquet ETL to a production-style ETL pipeline |
 | Practice & review | `review.html` — a shuffled, interleaved quiz of all 121 questions with instant feedback, explanations and “review these next” |
+| Databricks guide | `databricks.html` — 100 Databricks interview questions with answers, in 10 modules plus flashcards, in `content/databricks/` |
 | Features | Client-side search, progress, bookmarks, quizzes, and dark & light themes — no backend, no login |
 
 ## Learning design
@@ -25,6 +26,13 @@ The site is built on evidence-based teaching methods — retrieval practice, spa
 practice, interleaving, worked examples, dual coding and cognitive-load-aware
 chunking. See [`docs/LEARNING-DESIGN.md`](docs/LEARNING-DESIGN.md) for the research
 summary and exactly where each method shows up.
+
+## Databricks interview guide
+
+A separate section of the site: **100 Databricks interview questions with answers**
+(based on the deck by Shrey Gupta / PrepNPlaced), rewritten as short notes in 10 modules,
+with a coding round, scenario questions, rapid-fire answers and flashcards. Source lives in
+`content/databricks/`; check it with `python3 scripts/check_databricks.py`.
 
 ## Curriculum
 
@@ -65,6 +73,8 @@ progress and bookmarks are stored only in your browser.
 
 ```bash
 bun test                                      # site build, content, and link integrity
+python3 scripts/check_lessons.py              # lesson format + length
+python3 scripts/check_databricks.py           # Databricks guide format + length
 uv run python tests/test_cookbook.py          # execute every cookbook example on Spark 4.3.0
 ```
 

@@ -18,30 +18,11 @@ chapters:
 
 ## What is it?
 
-A **broadcast join** sends a small DataFrame to every executor. Each executor builds an
-in-memory hash table from it, and the large DataFrame is joined locally, partition by
-partition.
+A **broadcast join** sends a small DataFrame to every executor. Each executor builds an in-memory hash table from it and joins the large DataFrame locally, partition by partition, with no shuffle of the large side.
 
-```python
-from pyspark.sql.functions import broadcast
-result = orders.join(broadcast(customers), "customer_id")
-```
+## Example
 
-No shuffle of the large side is needed.
-
-## Why do we need it?
-
-A normal sort-merge join shuffles both sides. If one side is small, that shuffle is
-wasted work. Broadcasting the small side turns the join into a map-side operation:
-cheaper, faster and often less memory overall.
-
-This is the most common join optimization in Spark.
-
-## A simple real-world example
-
-A fact table of 2 billion orders (500 GB) joins a customer dimension of 2 million rows
-(80 MB). Shuffling the dimension is unnecessary. Broadcast it: every executor holds one
-copy and looks up each order by `customer_id`.
+A fact table of 2 billion orders (500 GB) joins a customer dimension of 2 million rows (80 MB). Broadcasting the dimension means every executor holds one copy and looks up each order by `customer_id`.
 
 ## How it works
 
@@ -55,24 +36,11 @@ copy and looks up each order by `customer_id`.
 4. Each partition of the big side probes the map, with no shuffle.
 5. The plan shows `BroadcastHashJoin`.
 
-Limits:
+The small side must fit in driver and executor memory. `spark.sql.autoBroadcastJoinThreshold` (default 10 MB) controls automatic broadcast, and `spark.sql.broadcastTimeout` (default 300 seconds) controls how long the join waits.
 
-- The small side must fit in driver and executor memory.
-- `spark.sql.autoBroadcastJoinThreshold` (default 10 MB) controls automatic broadcast.
-- `spark.sql.broadcastTimeout` (default 300 s) controls how long the join waits.
+## Code
 
-## PySpark syntax
-
-```python
-from pyspark.sql.functions import broadcast
-
-orders.join(broadcast(customers), "customer_id")
-orders.join(customers.hint("broadcast"), "customer_id")
-
-spark.conf.set("spark.sql.autoBroadcastJoinThreshold", 50 * 1024 * 1024)
-```
-
-## Commonly used code
+The input is a 100,000-row orders DataFrame and a three-row customers DataFrame.
 
 ```python
 from pyspark.sql import functions as F
@@ -90,35 +58,16 @@ joined.explain()
 joined.show(3)
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
-| 3 | Builds a large orders DataFrame keyed by `customer_id`. |
-| 4 | Adds an `amount` column derived from `customer_id`. |
-| 6 | Starts building a tiny customers DataFrame. |
+| 1 | Imports the functions module as `F`. |
+| 3-4 | Builds a large orders DataFrame keyed by `customer_id`, with an `amount` column. |
+| 6-9 | Creates a tiny customers DataFrame. |
 | 11 | Joins and forces the customers side to be broadcast. |
 | 12 | Prints the plan; `BroadcastHashJoin` confirms the strategy. |
+| 13 | Shows the first three joined rows. |
 
-## Sample input
-
-```text
-orders (100,000 rows)
-customer_id | amount
-0           | 0.0
-1           | 1.0
-...
-
-customers (3 rows)
-customer_id | name  | country
-0           | Ada   | US
-1           | Linus | FI
-2           | Grace | US
-```
-
-## Expected output
+Expected output:
 
 ```output
 == Physical Plan ==
@@ -138,33 +87,12 @@ customer_id | name  | country
 
 ## Common mistakes
 
-- **Broadcasting a table that is too large**: driver or executor `OutOfMemoryError`, or a
-  broadcast timeout.
+- **Broadcasting a table that is too large**: driver or executor `OutOfMemoryError`, or a broadcast timeout.
 - **Broadcasting both sides**: defeats the purpose and doubles memory use.
 - **Assuming a hint always wins**: Spark may ignore it if the side is clearly too big.
-- **Forgetting that the small side is collected on the driver**: a 2 GB side can kill the
-  driver.
-- **Non-equi joins**: they fall back to a broadcast nested loop, which is much slower.
-- **Not updating statistics**: the automatic threshold depends on estimated size.
+- **Forgetting that the small side is collected on the driver**: a 2 GB side can kill the driver.
 
-## Performance tips
-
-- Broadcast dimension tables, lookup maps and filtered small tables.
-- Keep the broadcast side well under 100 MB.
-- Filter the small side before broadcasting.
-- Cache the small DataFrame if it is reused.
-- Check `explain()` for `BroadcastHashJoin` and `BroadcastExchange`.
-- Raise `autoBroadcastJoinThreshold` only when you know the side fits.
-
-## Interview questions
-
-1. How does a broadcast join avoid a shuffle?
-2. What is the default `autoBroadcastJoinThreshold`?
-3. What happens if the broadcast side is too big?
-4. How do you force a broadcast join?
-5. Why can a non-equi join be slow even with a broadcast?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -187,8 +115,6 @@ customer_id | name  | country
 
 ## Summary
 
-A broadcast join copies a small table to every executor and joins locally, removing the
-shuffle of the big side. Use it for dimensions and lookups, keep the small side small,
-and confirm the strategy in the explain plan.
+A broadcast join copies a small table to every executor and joins locally, removing the shuffle of the big side. Use it for dimensions and lookups, keep the small side small, and confirm the strategy in the explain plan.
 
-See also [Broadcast a small table into a join](../../cookbook.html#j-004) — to broadcast a small lookup table into a join.
+See also [Broadcast a small table into a join](../../cookbook.html#j-004).

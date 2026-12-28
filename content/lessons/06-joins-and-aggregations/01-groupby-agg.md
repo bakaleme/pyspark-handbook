@@ -8,27 +8,11 @@ tags: [pyspark, aggregation, groupby]
 
 ## What is it?
 
-`groupBy(...)` groups rows that share the same key values. `agg(...)` applies aggregate functions to each group and returns one row per group.
+`groupBy(...)` groups rows that share the same key values. `agg(...)` applies aggregate functions to each group and returns one row per group. `groupBy` alone returns a grouped object, not a DataFrame, so finish it with `agg` or a shorthand like `count`.
 
-```python
-df.groupBy("department").agg(F.avg("salary"))
-```
+## Example
 
-`groupBy` alone returns a `GroupedData` object, not a DataFrame. You finish it with `agg`, `count`, `sum`, `avg`, `min`, `max`, `pivot` and similar methods.
-
-## Why do we need it?
-
-Most analytics questions are "per something": revenue per status, average salary per department, orders per customer. Aggregation is how you collapse many rows into those answers. It is also the basis of dashboards, reports and interview questions.
-
-## A simple real-world example
-
-An orders table has one row per order. The team asks:
-
-- how many orders per status?
-- how much revenue per status?
-- what is the average order value?
-
-One `groupBy("status").agg(...)` answers all three.
+An orders table has one row per order. A team wants the order count, total revenue and average order value per status. One `groupBy("status").agg(...)` answers all three.
 
 ## How it works
 
@@ -36,33 +20,16 @@ One `groupBy("status").agg(...)` answers all three.
 {"name": "shuffle", "caption": "groupBy moves rows with the same key together before aggregating.", "alt": "Rows redistributed by key, then aggregated per group"}
 ```
 
-1. Spark shuffles rows so that all rows with the same grouping key land in the same partition.
+1. Spark shuffles rows so all rows with the same key land in the same partition.
 2. Each partition computes partial aggregates.
-3. The partial results are combined into final per-key results.
-
-
-Important details:
+3. Partial results are combined into one row per key.
 
 - Null keys form their own group.
-- The result has one row per distinct key combination.
-- Row order is not guaranteed; add `orderBy` if you need it.
-- Filtering before grouping reduces the shuffle; filtering after grouping uses `having` in SQL.
+- Output order is not guaranteed; add `orderBy` if you need it.
 
-## PySpark syntax
+## Code
 
-```python
-from pyspark.sql import functions as F
-
-df.groupBy("department").count()
-df.groupBy("department").agg(F.sum("salary"), F.avg("salary"))
-df.groupBy("department", "city").agg(F.count("*").alias("n"))
-df.groupBy().agg(F.sum("salary"))            # global total
-df.groupBy("department").agg({"salary": "avg"})   # dict form
-```
-
-The dict form is short but can only hold one function per column. Use expressions for full control.
-
-## Commonly used code
+Input: four orders with a status each.
 
 ```python
 from pyspark.sql import functions as F
@@ -84,10 +51,6 @@ summary = (
 summary.show()
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports Spark functions. |
@@ -103,17 +66,7 @@ Blank lines are not listed.
 | 16 | Closes the expression. |
 | 17 | Shows the result. |
 
-## Sample input
-
-```text
-order_id | customer_id | amount | status
-O-1      | 7           | 59.90  | paid
-O-2      | 3           | 120.00 | paid
-O-3      | 7           | 20.00  | new
-O-4      | 9           | 45.50  | paid
-```
-
-## Expected output
+Expected output:
 
 ```output
 +------+------+-------+----------+
@@ -128,32 +81,12 @@ Group order is not guaranteed; `new` may appear after `paid`.
 
 ## Common mistakes
 
-- **Forgetting `agg`**: `groupBy` alone is not a DataFrame.
-- **Selecting a column that is neither grouped nor aggregated**: you get an `AnalysisException`.
-- **Using `count()` when you mean `count(column)`**: the first counts rows, the second skips nulls.
-- **No aliases**: aggregate columns get generated names like `sum(amount)`.
-- **Expecting sorted output**: Spark does not sort groups.
-- **Repeating `groupBy` for each metric**: one `agg` computes many metrics in one shuffle.
-- **Ignoring null keys**: they appear as a group with a null key.
+- **Forgetting `agg`.** `groupBy` alone is not a DataFrame.
+- **Selecting a column that is neither grouped nor aggregated.** Spark raises `AnalysisException`.
+- **Using `count()` when you mean `count(column)`.** `count("*")` counts rows; `count(col)` skips nulls.
+- **Expecting sorted rows.** Spark does not sort groups.
 
-## Performance tips
-
-- Filter before grouping; fewer rows means a smaller shuffle.
-- Select only the columns you aggregate.
-- One `agg` call with many functions beats several separate actions.
-- Watch high-cardinality keys: millions of groups are expensive.
-- Enable AQE (default in Spark 4) so partial aggregates and shuffle partitions adapt.
-- Skewed keys create one giant task; consider salting or splitting the key.
-
-## Interview questions
-
-1. What is the difference between `groupBy` and `agg`?
-2. Do null keys appear in the result?
-3. How does `count(*)` differ from `count(col)`?
-4. Where would you put a filter: before or after `groupBy`?
-5. How is `groupBy` executed across partitions?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -176,6 +109,6 @@ Group order is not guaranteed; `new` may appear after `paid`.
 
 ## Summary
 
-`groupBy` splits rows by key and `agg` collapses each group into metrics. It costs a shuffle, so filter first and compute all metrics in one call. The result is unordered and has one row per key, including a null key group if nulls exist.
+`groupBy` splits rows by key and `agg` collapses each group into metrics. It costs a shuffle, so filter first and compute all metrics in one call.
 
 See also [Count rows per group](../../cookbook.html#d-001) — to count rows per group as a first aggregation.

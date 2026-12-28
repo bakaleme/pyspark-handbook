@@ -8,29 +8,11 @@ tags: [pyspark, window-functions, deduplication]
 
 ## What is it?
 
-Deduplication with a window means: define what makes two rows "the same", order them, number them, and keep the best one.
+Window-based deduplication keeps one row per key chosen by a rule. Define the duplicate key, order rows by your preference, number them with `row_number`, and keep row 1. Unlike `dropDuplicates`, the result is deterministic.
 
-```python
-w = Window.partitionBy("event_id").orderBy(F.col("event_time").desc())
-(df
- .withColumn("rn", F.row_number().over(w))
- .filter(F.col("rn") == 1)
- .drop("rn"))
-```
+## Example
 
-Compare with the simpler tools from the fundamentals module:
-
-- `distinct()`: identical whole rows only.
-- `dropDuplicates(["key"])`: one row per key, but an arbitrary one.
-- Window + `row_number`: one row per key, chosen by a rule.
-
-## Why do we need it?
-
-Repeated deliveries happen: a retried job, a duplicated event, a join that multiplied rows. If you keep an arbitrary copy, two runs can produce different results. A deterministic rule ("keep the newest by event_time, then the largest id") makes the pipeline idempotent and testable.
-
-## A simple real-world example
-
-An events table has two rows with `event_id = 1`, one written at 10:00 and a corrected copy at 10:05, plus one row for event 2. The cleaned table should have two rows, and event 1 should keep the 10:05 version.
+An events table has two rows with `event_id = 1`, one at 10:00 and a corrected copy at 10:05, plus one row for event 2. The cleaned table keeps two rows and keeps the 10:05 copy for event 1.
 
 ## How it works
 
@@ -43,31 +25,11 @@ An events table has two rows with `event_id = 1`, one written at 10:00 and a cor
 1. Pick the duplicate key. Too narrow keeps real duplicates; too wide keeps junk.
 2. Order by the preference rule, descending.
 3. `row_number` marks the winner as 1.
-4. Filter, then drop the helper.
-5. Verify: count before and after, and check the key is unique afterwards.
+4. Filter, drop the helper, and verify the key is unique afterwards.
 
+If you use `rank` instead of `row_number`, all rows tied for the best position survive.
 
-If you use `rank` instead of `row_number`, all rows tied for the best position survive. That can be useful ("keep every copy of the latest version") or dangerous (unexpected duplicates).
-
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-# Deterministic dedupe: newest first, id as tie-breaker
-w = Window.partitionBy("event_id").orderBy(F.col("event_time").desc(), F.col("id").desc())
-
-(df
- .withColumn("rn", F.row_number().over(w))
- .filter(F.col("rn") == 1)
- .drop("rn"))
-
-# Whole-row dedupe
-df.dropDuplicates()
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -89,10 +51,6 @@ print("before:", events.count(), "after:", deduped.count())
 deduped.show()
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -108,16 +66,7 @@ Blank lines are not listed.
 | 16 | Prints the row counts before and after. |
 | 17 | Shows the cleaned rows. |
 
-## Sample input
-
-```text
-event_id | event_type | event_time
-1        | click      | 2024-01-01 10:00:00
-1        | click      | 2024-01-01 10:05:00
-2        | view       | 2024-01-01 11:00:00
-```
-
-## Expected output
+Expected output:
 
 ```output
 before: 3 after: 2
@@ -131,31 +80,12 @@ before: 3 after: 2
 
 ## Common mistakes
 
-- **Using `dropDuplicates` when the latest version matters**: it keeps an arbitrary row.
-- **No tie-breaker**: equal timestamps make the winner non-deterministic.
-- **Key too narrow**: two legitimate events with the same id are merged. Key too wide: duplicates remain.
-- **Deduplicating after aggregation**: the metrics already include duplicates.
-- **Not verifying**: always check `count(distinct key) == count(*)` afterwards.
-- **Null keys**: all null keys are treated as one group by the partition. Decide what that means.
-- **Assuming the result is ordered**: it is not.
+- **Using `dropDuplicates` when the latest version matters.** It keeps an arbitrary row.
+- **No tie-breaker.** Equal timestamps make the winner non-deterministic.
+- **Skipping verification.** Check that the key is unique afterwards.
+- **Deduplicating after aggregation.** The metrics already include duplicates.
 
-## Performance tips
-
-- Deduplicate as early as possible.
-- Keep only the columns you need before the window.
-- Compare with `dropDuplicates`: if any version is acceptable, it is cheaper.
-- Skewed keys (one viral event) can make a single task slow.
-- If duplicates come from a join, fix the join instead of cleaning afterwards.
-
-## Interview questions
-
-1. How do you deduplicate keeping the latest record?
-2. What is the difference between `dropDuplicates` and a window dedupe?
-3. How would you verify that a key is now unique?
-4. What happens with `rank` instead of `row_number`?
-5. How do null keys behave when partitioning?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

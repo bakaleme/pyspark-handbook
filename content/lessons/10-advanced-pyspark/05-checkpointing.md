@@ -8,36 +8,11 @@ tags: [spark, advanced, checkpointing, streaming, lineage, fault-tolerance]
 
 ## What is it?
 
-A **checkpoint** is a durable snapshot. Spark uses the word in two related ways:
+A **checkpoint** is a durable snapshot. Spark uses the word in two ways: a **streaming checkpoint** records source offsets, state and committed batches so a query can resume after a failure; a **lineage checkpoint** writes a DataFrame or RDD to reliable storage and cuts its dependency chain.
 
-1. **Streaming checkpoint**: records source offsets, state and committed batches so a
-   query can resume after a failure.
-2. **Lineage checkpoint**: writes a DataFrame or RDD to reliable storage and cuts its
-   dependency chain.
+## Example
 
-```python
-query = df.writeStream.option("checkpointLocation", path).start()
-df.checkpoint()
-```
-
-## Why do we need it?
-
-Streams run for days. A restart must not reprocess everything or lose state. The
-checkpoint is what makes exactly-once processing possible with a replayable source and
-an idempotent sink.
-
-Batch jobs can build enormous lineage graphs, especially in loops. Checkpointing
-truncates the graph, which reduces planning time and prevents stack overflows.
-
-## A simple real-world example
-
-A streaming job aggregates payments per merchant. It runs for weeks. After a node
-failure, it restarts and reads the checkpoint: the last Kafka offset, the aggregation
-state, and the last committed batch. Processing continues with no lost or duplicated
-results.
-
-A separate nightly job runs 200 joins in a loop. After every 20 steps it checkpoints to
-S3 to keep the plan manageable.
+A streaming job aggregates payments per merchant and runs for weeks. After a node failure it restarts and reads the checkpoint: the last Kafka offset, the aggregation state, and the last committed batch. Processing continues with no lost or duplicated results. A nightly job with 200 joins in a loop also checkpoints every 20 steps to keep the plan manageable.
 
 ## How it works
 
@@ -53,32 +28,15 @@ batch checkpoint
                  (reliable filesystem)
 ```
 
-- Streaming: Spark writes offsets before processing and marks a batch committed after
-  the sink succeeds. On restart it replays from the last uncommitted batch.
-- The checkpoint is tied to a query. Changing the query logic may require a new
-  checkpoint.
+- Streaming: Spark writes offsets before processing and marks a batch committed after the sink succeeds. On restart it replays from the last uncommitted batch.
+- The checkpoint is tied to a query; changing the query logic may require a new checkpoint.
 - Batch `checkpoint()` is **eager** by default for DataFrames: it runs a job immediately.
-- `localCheckpoint()` stores data on executors (memory and disk) and does not survive
-  executor loss. It is cheaper but not fault-tolerant.
-- **Spark 4.3:** Local checkpoints add RDD-block checksum detection/repair for non-deterministic local checkpoints (`SPARK-58107`). Streaming in Real-Time Mode adds async progress tracking.
+- `localCheckpoint()` stores data on executors (memory and disk) and does not survive executor loss; it is cheaper but not fault-tolerant.
+- Spark 4.3 adds RDD-block checksum detection and repair for non-deterministic local checkpoints (`SPARK-58107`), and async progress tracking for streaming real-time mode.
 
-## PySpark syntax
+## Code
 
-```python
-import tempfile
-
-checkpoint_path = tempfile.mkdtemp()  # use durable storage in production
-
-# streaming
-df.writeStream.option("checkpointLocation", checkpoint_path)
-
-# batch lineage checkpoint
-spark.sparkContext.setCheckpointDir(checkpoint_path)
-checked = df.checkpoint()
-local = df.localCheckpoint()
-```
-
-## Commonly used code
+The input is a 100-row DataFrame with a 10-step transformation chain and a small JSON event file.
 
 ```python
 import os
@@ -112,22 +70,18 @@ query = (stream.writeStream
 query.awaitTermination()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 5 | Sets the reliable directory where checkpoints are written. |
+| 1-2 | Imports `os` and `tempfile`. |
+| 4-5 | Creates a temporary directory and sets it as the checkpoint directory. |
+| 7-10 | Builds a DataFrame and chains 10 `withColumn` transformations. |
 | 12 | Materializes the DataFrame and cuts its lineage. |
 | 13 | Confirms that the underlying RDD is checkpointed. |
+| 14 | Runs an action and prints the row count. |
+| 16-19 | Writes a small JSON file for the streaming example. |
+| 21-29 | Starts a streaming query with a `checkpointLocation` and waits for it to finish. |
 
-## Sample input
-
-```text
-df: 100 rows, id 0..99
-long_chain: 10 chained withColumn transformations
-```
-
-## Expected output
+Expected output:
 
 ```output
 is checkpointed: True
@@ -139,28 +93,9 @@ count: 100
 - **Checkpoint on ephemeral disk**: a restart loses all progress.
 - **Reusing a checkpoint after changing the query**: state may not match the new plan.
 - **Sharing one checkpoint between two queries**: they corrupt each other.
-- **Deleting the checkpoint while the query runs**: the query fails.
-- **Confusing cache and checkpoint**: cache keeps lineage; checkpoint cuts it.
-- **Calling `df.checkpoint()` without a checkpoint dir**: Spark raises an error.
 - **Using `localCheckpoint` for fault tolerance**: it does not survive executor loss.
 
-## Performance tips
-
-- Use durable storage (HDFS, S3, a persistent volume) for streaming checkpoints.
-- Give every streaming query its own checkpoint path.
-- Clean old checkpoints only after the query is stopped.
-- Checkpoint long lineage chains in iterative jobs.
-- Watch checkpoint size for stateful streams; watermarks keep state bounded.
-
-## Interview questions
-
-1. What is stored in a streaming checkpoint?
-2. How does a checkpoint enable exactly-once processing?
-3. What is the difference between `checkpoint` and `localCheckpoint`?
-4. Why does `cache` not truncate lineage?
-5. When is it safe to delete a checkpoint?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -183,8 +118,6 @@ count: 100
 
 ## Summary
 
-Checkpoints make long-running work recoverable. Streaming checkpoints hold offsets,
-state and commits; batch checkpoints cut lineage. Use durable storage, one checkpoint
-per query, and keep watermarks and cleanup in mind.
+Checkpoints make long-running work recoverable. Streaming checkpoints hold offsets, state and commits; batch checkpoints cut lineage. Use durable storage, one checkpoint per query, and keep watermarks and cleanup in mind.
 
-See also [Structured Streaming](structured-streaming.html) — for the streaming queries that checkpointing protects.
+See also [Structured Streaming](structured-streaming.html).

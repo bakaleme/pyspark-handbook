@@ -17,71 +17,26 @@ chapters:
 
 ## What is it?
 
-A **join** combines rows from two DataFrames based on a condition. The four basic types:
+A **join** combines rows from two DataFrames based on a condition. `inner` keeps only matching rows, `left` keeps all left rows plus matches, `right` keeps all right rows plus matches, and `full` keeps all rows from both sides. Joining on a key name merges that key into one column.
 
-| Join | Keeps |
-| --- | --- |
-| `inner` | only rows with a match on both sides |
-| `left` | all left rows, plus matches (nulls when none) |
-| `right` | all right rows, plus matches |
-| `full` | all rows from both sides |
+## Example
 
-```python
-orders.join(customers, "customer_id", "left")
-```
-
-## Why do we need it?
-
-Data is split across tables: orders, customers, products, events. A join puts related facts back together. The type you choose decides whether unmatched rows disappear or survive with nulls, which changes totals and counts.
-
-## A simple real-world example
-
-Orders reference customers by id. Some orders have a customer that is missing from the customer table; some customers have no orders.
-
-- inner: only orders with a known customer
-- left: every order, with customer fields when known
-- right: every customer, with their orders
-- full: everything, matched where possible
+Orders reference customers by id. Some orders have a customer missing from the customer table, and some customers have no orders. The join type decides whether unmatched rows disappear or survive with nulls.
 
 ## How it works
-
-<figure class="concept-figure">
-  <div class="flow-row"><span class="flow-box">orders: 7, 3, 99</span><span class="flow-arrow">join on customer_id →</span><span class="flow-box">customers: 7, 3, 5</span></div>
-  <div class="flow-row"><span class="flow-box">inner → 7, 3</span><span class="flow-box">left → 7, 3, 99</span><span class="flow-box">right → 7, 3, 5</span><span class="flow-box flow-box-accent">full → 7, 3, 99, 5</span></div>
-  <figcaption>The join type decides which unmatched keys survive.</figcaption>
-</figure>
 
 1. Spark reads the join condition (key columns or an expression).
 2. It chooses a strategy: broadcast, sort-merge or shuffle hash join.
 3. Rows with equal keys are paired.
 4. In outer joins, unmatched rows are kept and the other side's columns become null.
 
-
-Key facts:
-
 - Null keys never match each other.
-- Duplicate keys multiply rows: 2 matching rows on the left × 3 on the right = 6.
+- Duplicate keys multiply rows: 2 matching rows on the left and 3 on the right produce 6.
 - Joining on a list of key names merges those columns into one.
 
-## PySpark syntax
+## Code
 
-```python
-# Using a key name
-left.join(right, on="customer_id", how="inner")
-
-# Using a list of keys
-left.join(right, on=["customer_id", "region"], how="left")
-
-# Using a condition
-left.join(right, left.customer_id == right.customer_id, how="right")
-
-# Full outer
-left.join(right, "customer_id", "full")
-```
-
-Allowed types: `inner`, `cross`, `outer`, `full`, `full_outer`, `left`, `left_outer`, `right`, `right_outer`, `left_semi`, `left_anti`.
-
-## Commonly used code
+Input: three orders and three customers, with one unmatched key on each side.
 
 ```python
 orders = spark.createDataFrame(
@@ -99,29 +54,17 @@ print("full:", orders.join(customers, "customer_id", "full").count())
 orders.join(customers, "customer_id", "left").show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1-4 | Creates three orders: two with known customers, one with id 99. |
 | 5-8 | Creates three customers: 7, 3 and one with no orders (5). |
-| 9 | Inner join count: only 7 and 3 match → 2. |
-| 10 | Left join count: all three orders survive → 3. |
-| 11 | Right join count: all three customers survive → 3. |
-| 12 | Full join count: 7, 3, 99 and 5 → 4. |
+| 9 | Inner join count: only 7 and 3 match, so 2. |
+| 10 | Left join count: all three orders survive, so 3. |
+| 11 | Right join count: all three customers survive, so 3. |
+| 12 | Full join count: 7, 3, 99 and 5, so 4. |
 | 13 | Shows the left join, including the null customer. |
 
-## Sample input
-
-```text
-orders                          customers
-order_id | customer_id | amount customer_id | name | city
-O-1      | 7           | 59.9   7           | Ada  | Lagos
-O-2      | 3           | 120.0  3           | Bola | Abuja
-O-3      | 99          | 20.0   5           | Chen | Lagos
-```
-
-## Expected output
+Expected output:
 
 ```output
 inner: 2
@@ -139,31 +82,12 @@ full: 4
 
 ## Common mistakes
 
-- **Forgetting the join type**: the default is inner, so unmatched rows silently disappear.
-- **Multiplying rows with duplicate keys**: check counts on both sides before joining.
-- **Expecting null keys to match**: they never do. Replace them or handle separately.
-- **Ambiguous columns after the join**: see the duplicate columns lesson.
-- **Joining on columns of different types**: Spark may coerce, which is slow and surprising.
-- **Assuming row order**: joins do not preserve it.
-- **Using a left join to detect "missing" rows but forgetting to filter on null afterwards.**
+- **Forgetting the join type.** The default is inner, so unmatched rows silently disappear.
+- **Multiplying rows with duplicate keys.** Check counts on both sides before joining.
+- **Expecting null keys to match.** They never do. Replace them or handle them separately.
+- **Using a left join to find missing rows but forgetting to filter on null afterwards.**
 
-## Performance tips
-
-- Filter and select before joining: less data to shuffle.
-- Broadcast the smaller side when it fits in memory: `F.broadcast(small_df)`.
-- Keep join keys as simple, native, identically typed columns.
-- Handle skew: one hot key can dominate a task.
-- Inspect the plan with `explain()` to see which strategy Spark picked.
-
-## Interview questions
-
-1. What is the difference between an inner and a left join?
-2. What happens to unmatched rows in a full outer join?
-3. Can null join keys match each other?
-4. Why can a join increase the row count?
-5. How do you find rows in one table that have no match in another?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -186,6 +110,6 @@ full: 4
 
 ## Summary
 
-Joins recombine related datasets. Inner keeps matches, left and right keep one side entirely, full keeps everything. Choose the type by what should happen to unmatched rows, watch for row multiplication and null keys, and prepare the data before joining.
+Joins recombine related datasets. Inner keeps matches, left and right keep one side entirely, and full keeps everything. Choose the type by what should happen to unmatched rows, and watch for row multiplication and null keys.
 
 See also [Inner join: match orders with customers](../../cookbook.html#e-001) — to match orders with customers in an inner join.

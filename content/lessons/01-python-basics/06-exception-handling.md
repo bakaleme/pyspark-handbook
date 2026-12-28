@@ -8,81 +8,22 @@ tags: [python, errors, exceptions]
 
 ## What is it?
 
-An **exception** is an error that interrupts normal execution. **Exception handling** lets
-you catch it, decide what to do, and keep going.
+An **exception** is an error that interrupts normal execution. **Exception handling** catches it with `try` and `except`, decides what to do, and lets the program continue.
 
-```python
-try:
-    number = int("42")
-except ValueError:
-    number = 0
-```
+## Example
 
-## Why do we need it?
-
-Real data is messy and real systems fail: a file is missing, a number is malformed, a
-network call times out. If one bad row crashes a job that processes a million rows, you lose
-the whole run. Handling errors deliberately lets you skip bad records, log them, retry, or
-fail with a clear message.
-
-## A simple real-world example
-
-An order feed contains a text amount. Most rows parse, one does not:
-
-```text
-A1,120.0
-A2,oops
-```
-
-The pipeline should keep the good row, report the bad one, and still finish.
+An order feed contains a text amount. One row is valid, one says `"oops"`. The pipeline should keep the good row, report the bad one, and still finish.
 
 ## How it works
 
-```python
-try:
-    value = int("abc")
-except ValueError as exc:
-    print("bad value:", exc)
-else:
-    print("parsed", value)
-finally:
-    print("done")
-```
-
-- `try` holds the code that may fail.
+- `try` holds code that may fail.
 - `except` runs only if a matching exception is raised.
 - `else` runs when no exception occurred.
 - `finally` always runs, even if an exception escaped.
 
-Catch the **most specific** exception you can handle. A bare `except:` also catches
-`KeyboardInterrupt` and hides bugs.
+Catch the **most specific** exception you can handle. A bare `except:` also catches `KeyboardInterrupt` and hides bugs. In Spark, catch errors such as `AnalysisException` around reads and queries; for corrupt records inside files, use reader options such as `mode="PERMISSIVE"` or `badRecordsPath`.
 
-<figure class="concept-figure">
-  <div class="flow-row"><span class="flow-box">try block</span><span class="flow-arrow">→</span><span class="flow-box flow-box-accent">exception?</span></div>
-  <div class="flow-row"><span class="flow-box">no</span><span class="flow-arrow">→</span><span class="flow-box">else → finally</span></div>
-  <div class="flow-row"><span class="flow-box">yes</span><span class="flow-arrow">→</span><span class="flow-box">matching except → finally</span></div>
-  <figcaption>finally runs on every path. Use it for cleanup such as closing files.</figcaption>
-</figure>
-
-## PySpark syntax
-
-Spark raises its own exceptions, such as `AnalysisException` for a missing table or bad
-query plan. You can catch them around reads and queries:
-
-```python
-from pyspark.sql.utils import AnalysisException
-
-try:
-    df = spark.read.csv("data/missing.csv", header=True)
-except AnalysisException as exc:
-    print("read failed:", exc)
-    df = spark.createDataFrame([], "id string")
-```
-
-For bad records inside a file, prefer Spark options over try/except, such as
-`mode="PERMISSIVE"` with `columnNameOfCorruptRecord`, or `badRecordsPath`.
-
-## Commonly used code
+## Code
 
 ```python
 rows = [("A1", "120.0"), ("A2", "oops")]
@@ -97,8 +38,6 @@ for order_id, raw in rows:
 print(f"total: {total}")
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Creates two rows, one with a valid amount and one with text. |
@@ -112,13 +51,7 @@ print(f"total: {total}")
 | 9 | Prints that the row was processed. |
 | 10 | Prints the final total. |
 
-## Sample input
-
-```text
-rows = [("A1", "120.0"), ("A2", "oops")]
-```
-
-## Expected output
+Expected output:
 
 ```output
 checked A1
@@ -130,29 +63,11 @@ total: 120.0
 ## Common mistakes
 
 - **Bare `except:`**: it hides every error, including typos and interrupts.
-- **Swallowing errors**: printing and continuing without a record loses data silently. Log
-  the row and count skipped records.
+- **Swallowing errors**: printing and continuing without a record loses data silently. Log the row and count skipped records.
 - **Catching too broadly**: `except Exception` around a whole job makes debugging hard.
-- **Using exceptions for normal flow**: check `if value is not None` when a condition is
-  expected.
-- **Forgetting cleanup**: use `finally` or a context manager for files and connections.
+- **Using exceptions for normal flow**: check `if value is not None` when a condition is expected.
 
-## Performance tips
-
-- Exceptions are slow. Do not use them inside a tight loop when a simple check works.
-- In Spark, handle bad records with reader options instead of a Python try/except per row.
-- Log one line per failure, not the whole stack trace for every row.
-- Count failures and fail the job at the end if the count is too high.
-
-## Interview questions
-
-1. What is the difference between `except` and `finally`?
-2. Why is a bare `except:` considered bad practice?
-3. How do you re-raise an exception after logging it?
-4. Which Spark exception appears when a column does not exist?
-5. How would you handle corrupt CSV records in Spark?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -175,9 +90,6 @@ total: 120.0
 
 ## Summary
 
-Use `try`/`except` to handle failures you can act on, `else` for the success path and
-`finally` for cleanup. Catch specific exceptions, log what you skipped, and prefer Spark's
-built-in bad-record options for messy data. A pipeline that fails loudly and cleanly is
-better than one that silently drops rows.
+Use `try`/`except` for failures you can act on, `else` for the success path and `finally` for cleanup. Catch specific exceptions, log what you skipped, and prefer Spark's bad-record options for messy data.
 
 See also [Error handling: bad parses and failing reads](../../cookbook.html#l-006) — for handling bad parses and failing reads in real jobs.

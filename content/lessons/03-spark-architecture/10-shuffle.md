@@ -19,43 +19,22 @@ chapters:
 
 ## What is it?
 
-A **shuffle** is the redistribution of data across partitions. Rows are grouped by a key so
-that all rows with the same key land in the same output partition.
+A **shuffle** is the redistribution of data across partitions. Rows are grouped by a key so that all rows with the same key land in the same output partition.
 
-```text
-before shuffle:  [a,b] [c,a] [b,c]
-after shuffle:   [a,a] [b,b] [c,c]
-```
+## Example
 
-## Why do we need it?
-
-`groupBy`, joins, `distinct` and `orderBy` cannot produce correct results from independent
-partitions alone. They need related rows together. The shuffle is the mechanism that makes
-this possible, and it is usually the most expensive step in a Spark job: it writes to disk,
-crosses the network and creates a stage barrier.
-
-## A simple real-world example
-
-Sorting mail by ZIP code:
-
-- each mail carrier collects letters (map side),
-- letters are sent to sorting centers by destination (shuffle),
-- each center bundles its own ZIP codes (reduce side).
-
-No center can finish until the letters arrive.
+Sorting mail by ZIP code: carriers collect letters, sorting centers receive them by destination, and each center bundles its own ZIP codes. No center finishes until the letters arrive.
 
 ## How it works
-
-1. **Map side**: each task writes shuffle blocks, grouped by target partition.
-2. **Reduce side**: each task fetches its blocks from the map outputs.
-3. Data is serialized, often compressed, and may spill to disk.
-4. The next stage can start only when the shuffle dependencies are ready.
 
 ```diagram
 {"name": "shuffle", "caption": "Map tasks write blocks by target partition; reduce tasks fetch their blocks before continuing.", "alt": "Data blocks being written and fetched across partitions during a shuffle"}
 ```
 
-Key settings:
+1. **Map side**: each task writes shuffle blocks, grouped by target partition.
+2. **Reduce side**: each task fetches its blocks from the map outputs.
+3. Data is serialized, often compressed, and may spill to disk.
+4. The next stage starts only when the shuffle dependencies are ready.
 
 | Setting | Meaning |
 | --- | --- |
@@ -64,19 +43,11 @@ Key settings:
 | `spark.sql.adaptive.skewJoin.enabled` | splits skewed join partitions |
 | `spark.shuffle.compress` | compress shuffle output |
 
-A shuffle has three costs: serialization, disk I/O and network transfer. Skew makes it
-worse because one reduce task gets most of the data.
+A shuffle has three costs: serialization, disk I/O and network transfer. Skew makes it worse because one reduce task gets most of the data.
 
-## PySpark syntax
+## Code
 
-```python
-spark.conf.set("spark.sql.shuffle.partitions", "8")
-df = spark.read.parquet("data/orders/")
-counts = df.groupBy("status").count()
-counts.explain(True)   # look for Exchange
-```
-
-## Commonly used code
+Input: `data/orders.csv` with columns `order_id` and `status`.
 
 ```python
 spark.conf.set("spark.sql.shuffle.partitions", "8")
@@ -85,8 +56,6 @@ counts = orders.groupBy("status").count()
 counts.explain(True)
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Sets the shuffle partition count to 8 for this session. |
@@ -94,16 +63,7 @@ counts.explain(True)
 | 3 | Builds the grouped count, which requires an exchange. |
 | 4 | Prints the plan; the Exchange node marks the shuffle. |
 
-## Sample input
-
-```text
-order_id,status
-1,paid
-2,paid
-3,pending
-```
-
-## Expected output
+Expected output:
 
 ```output
 == Physical Plan ==
@@ -115,30 +75,12 @@ order_id,status
 
 ## Common mistakes
 
-- **Leaving 200 shuffle partitions on small data**: 200 tiny tasks.
-- **Setting too few partitions on large data**: huge tasks spill and fail.
-- **Shuffling full rows when only a few columns are needed**.
-- **Repeated shuffles from repeated actions**: cache the shuffled result.
-- **Ignoring skew**: one key with millions of rows stalls the whole stage.
+- **Leaving 200 shuffle partitions on small data.** That creates 200 tiny tasks.
+- **Setting too few partitions on large data.** Huge tasks spill and fail.
+- **Shuffling full rows when only a few columns are needed.**
+- **Ignoring skew.** One key with millions of rows stalls the whole stage.
 
-## Performance tips
-
-- Filter and select before the shuffle.
-- Prefer broadcast joins for small tables.
-- Let AQE size shuffle partitions when possible.
-- Use `repartition("key")` before multiple operations on the same key to shuffle once.
-- Salt hot keys, or enable skew join handling, when one key dominates.
-- Give executors enough memory and disk for shuffle spills.
-
-## Interview questions
-
-1. Why does `groupBy` require a shuffle?
-2. What happens on the map side versus the reduce side?
-3. What does `spark.sql.shuffle.partitions` control?
-4. How does AQE reduce shuffle cost?
-5. What is shuffle skew, and how do you mitigate it?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -161,8 +103,6 @@ order_id,status
 
 ## Summary
 
-A shuffle moves rows between partitions for wide operations. It costs serialization, disk
-and network, and it creates a stage boundary. Reduce what you shuffle, size the partitions
-for your data, handle skew, and let AQE help. Most Spark tuning is shuffle tuning.
+A shuffle moves rows between partitions for wide operations. It costs serialization, disk and network, and it creates a stage boundary. Reduce what you shuffle, size the partitions for your data, handle skew, and let AQE help.
 
 See also [Shuffle](../09-performance-optimization/shuffle.html) — for tuning shuffle in production jobs.

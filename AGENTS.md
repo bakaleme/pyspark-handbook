@@ -42,7 +42,7 @@ documentation. Verify APIs and parameters. Never invent functions. Label pseudoc
   `stages` export of `content/curriculum.js`; `path.html` is the course map, `review.html`
   is the Practice & review quiz runner, and `build.js` generates `dist/assets/js/practice-data.js`
   from every lesson's `quiz` block. Lesson pages render four numbered phases (Understand →
-  See → Build → Make it stick), a "Key idea" callout, a "Teach it back" box and a lesson map.
+  See → Build → Make it stick), an Overview callout, a "Teach it back" box and a lesson map.
 - Videos have burned-in captions and a WebVTT sidecar in `videos/rendered/<slug>.vtt`
   (written by `scripts/sync_video_chapters.py`, embedded as `<track kind="captions">`).
 - Search, progress, bookmarks and theme are client-side; progress is saved in
@@ -62,7 +62,7 @@ documentation. Verify APIs and parameters. Never invent functions. Label pseudoc
 ## Avoiding duplicate content (enforced)
 
 - Cookbook `imports` is the single source of truth; snippet code never repeats imports.
-- "Line-by-line explanation" explains the preceding snippet by line number in a table; it
+- The Code section's line-by-line table explains the preceding snippet by line number; it
   never re-pastes the code.
 - Shared sample datasets (`employees`, `orders`, `customers`, `transactions`, `events`) have
   one canonical schema, defined in `content/CONVENTIONS.md`.
@@ -139,26 +139,19 @@ Modules, in order:
 
 ## Required lesson format
 
-Every lesson must contain, in this order:
+Short teacher-style notes. Every lesson contains, in this order:
 
 1. What is it?
-2. Why do we need it?
-3. Simple real-world example.
-4. How it works.
-5. Animated video or diagram.
-6. PySpark syntax.
-7. Commonly used code.
-8. Line-by-line explanation.
-9. Sample input.
-10. Expected output.
-11. Common mistakes.
-12. Performance tips.
-13. Interview questions.
-14. Practice exercises.
-15. Short summary.
+2. Example
+3. How it works
+4. Code (with a line-by-line table and optional expected output)
+5. Common mistakes
+6. Practice (one quiz and one exercise)
+7. Summary
 
-Simple English. Short, clear explanations. Every lesson has a quiz or exercise where it
-helps learning. No placeholder lessons at completion.
+Keep prose under 500 words per lesson. No filler sections, no "Sample input" heading,
+no separate interview/performance-tips lists in ordinary lessons. Run
+`python3 scripts/check_lessons.py` before committing lesson edits.
 
 ## Cookbook rules
 

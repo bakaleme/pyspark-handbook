@@ -8,69 +8,26 @@ tags: [data-engineering, etl, elt, pipelines]
 
 ## What is it?
 
-**ETL** means Extract, Transform, Load: clean the data in a separate engine, then load the
-result into storage.
+**ETL** means Extract, Transform, Load: clean the data in a separate engine, then load the result into storage. **ELT** means Extract, Load, Transform: load the raw data first, then transform it where it lives, usually with SQL in a warehouse.
 
-**ELT** means Extract, Load, Transform: load the raw data first, then transform it where it
-lives, usually with SQL in a warehouse.
+## Example
 
-```text
-ETL: source → transform engine → warehouse
-ELT: source → warehouse / lake → transform there
-```
-
-## Why do we need it?
-
-Both patterns move data from sources to usable tables, but they place the transformation
-differently. That choice affects cost, how much raw history you keep, who can debug a bad
-number, and how fast you can add a new report. Knowing the trade-off helps you design a
-pipeline instead of copying a habit.
-
-## A simple real-world example
-
-A marketing team imports CRM contacts:
-
-- **ETL**: a Python job cleans phone numbers and deduplicates before inserting into the
-  warehouse. Only clean rows arrive.
-- **ELT**: the raw export lands in a `raw_contacts` table. An analyst writes SQL to clean it
-  into `dim_contacts`, and can always look back at what arrived.
+A marketing team imports CRM contacts. In ETL, a Python job cleans phone numbers and deduplicates before loading; in ELT, the raw export lands in a `raw_contacts` table and an analyst cleans it with SQL into `dim_contacts`.
 
 ## How it works
 
-| Step | ETL | ELT |
-| --- | --- | --- |
-| Extract | from source | from source |
-| Transform | before load, in Spark or Python | after load, in SQL/Spark |
-| Load | clean data only | raw data first |
-| Raw history | often discarded | kept |
-| Typical compute | dedicated engine | warehouse or lake engine |
+- ETL transforms in Spark or Python before loading only clean data. Raw history is often discarded.
+- ELT loads raw data first and transforms it afterward with warehouse or lake compute, keeping raw history.
+- Modern lakehouse platforms blur the line because Spark can read raw files, transform them and write curated tables.
+- The useful question is where the raw data lands and who transforms it.
 
 ```diagram
 {"name": "etl-pipeline", "caption": "ETL transforms before loading; ELT loads raw data and transforms it afterward.", "alt": "Pipeline stages comparing ETL and ELT order"}
 ```
 
-Modern lakehouse platforms blur the line: Spark can read raw files, transform them, and
-write curated tables, which looks like ETL. The same Spark job can also read a raw table
-already loaded by another tool, which looks like ELT. The useful question is **where does
-the raw data land, and who transforms it?**
+## Code
 
-## PySpark syntax
-
-ETL style, transform then write only the result:
-
-```python
-clean = spark.read.csv("data/orders.csv", header=True).dropna()
-clean.write.mode("overwrite").parquet("out/orders_clean")
-```
-
-ELT style, land raw first and transform later:
-
-```python
-raw = spark.read.csv("data/orders.csv", header=True)
-raw.write.mode("append").parquet("lake/raw/orders")
-```
-
-## Commonly used code
+The input is a JSON file with an `event_id`, `user_id` and text `event_time`, including one duplicate event. Read it, transform it, remove duplicate ids, and load the result as Parquet.
 
 ```python
 raw = spark.read.json("data/events.json")
@@ -80,8 +37,6 @@ deduped.write.mode("overwrite").parquet("out/events")
 deduped.orderBy("event_id").show(truncate=False)
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Extracts raw JSON events into a DataFrame. |
@@ -90,15 +45,7 @@ deduped.orderBy("event_id").show(truncate=False)
 | 4 | Loads the result as Parquet, overwriting the previous run. |
 | 5 | Prints the loaded rows in id order for verification. |
 
-## Sample input
-
-```text
-{"event_id": "e1", "user_id": "u1", "event_time": "2024-01-15 10:30:00"}
-{"event_id": "e1", "user_id": "u1", "event_time": "2024-01-15 10:30:00"}
-{"event_id": "e2", "user_id": "u2", "event_time": "2024-01-15 11:00:00"}
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+-------+-------------------+
@@ -112,31 +59,11 @@ deduped.orderBy("event_id").show(truncate=False)
 ## Common mistakes
 
 - **Transforming without keeping raw data**: you cannot replay or audit a bad load.
-- **Loading raw data with no schema control**: garbage types spread into every downstream
-  query.
+- **Loading raw data with no schema control**: garbage types spread into every downstream query.
 - **Treating ELT as "no transformation"**: someone still owns the cleaning SQL.
-- **Duplicating transformations**: ETL and ELT jobs that both clean the same table
-  disagree eventually.
-- **Ignoring cost**: warehouse compute can be expensive for huge transformations.
+- **Duplicating transformations**: ETL and ELT jobs that both clean the same table disagree eventually.
 
-## Performance tips
-
-- Keep raw data immutable and cheap; transform into new tables.
-- Use the engine that fits the job: Spark for large files and complex processing, SQL for
-  convenient warehouse models.
-- Partition curated tables by date to keep queries cheap.
-- Avoid re-reading raw data for every dashboard; materialize intermediate tables.
-- Measure storage versus compute cost before choosing a pattern.
-
-## Interview questions
-
-1. What is the main difference between ETL and ELT?
-2. Why have cloud warehouses made ELT more popular?
-3. When would you still choose ETL?
-4. Where does PySpark fit in each pattern?
-5. What are the risks of transforming before loading?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -159,9 +86,6 @@ deduped.orderBy("event_id").show(truncate=False)
 
 ## Summary
 
-ETL transforms before loading; ELT loads first and transforms in storage. ETL gives clean
-warehouse tables and less raw history. ELT keeps everything replayable and uses warehouse
-power. PySpark can implement either style; decide by where raw data lands and who owns the
-transformations.
+ETL transforms before loading; ELT loads first and transforms in storage. PySpark can implement either style, so decide by where raw data lands and who owns the transformations.
 
 See also [Building ETL Pipelines](../11-production-data-engineering/building-etl-pipelines.html) — to see pipeline stages built end to end.

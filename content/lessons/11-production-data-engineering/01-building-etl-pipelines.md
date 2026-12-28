@@ -18,43 +18,11 @@ chapters:
 
 ## What is it?
 
-An **ETL pipeline** moves data through three stages:
+An **ETL pipeline** moves data through three stages: **extract** (read from a source), **transform** (clean, join, aggregate, validate) and **load** (write to a target). A production pipeline wraps those stages with config, validation, logging and scheduling so a rerun is safe.
 
-- **Extract**: read from a source.
-- **Transform**: clean, join, aggregate, validate.
-- **Load**: write to a target.
+## Example
 
-```python
-raw = extract(spark, config)
-clean = transform(raw)
-load(clean, config)
-```
-
-A production pipeline adds config, logging, validation, retries and a schedule.
-
-## Why do we need it?
-
-A one-off script breaks when:
-
-- Paths change between environments.
-- A column arrives with a new type.
-- A run fails halfway and leaves partial data.
-- Nobody knows which step produced a number.
-
-A structured pipeline is testable, repeatable and observable. Each stage has one job and
-one place to change.
-
-## A simple real-world example
-
-A shop ingests orders from a database export:
-
-1. **Extract** the raw CSV.
-2. **Transform**: drop invalid ids, fill missing amounts, keep known statuses, add a load
-   timestamp.
-3. **Load** the result as Parquet partitioned by date.
-
-The same function runs locally with temp paths and in production with S3 paths from
-config.
+A shop exports one `orders.csv` each night. The job reads it, drops rows with no order id, fills missing amounts with zero, keeps paid and pending orders, adds a load timestamp, and overwrites Parquet partitioned by date.
 
 ## How it works
 
@@ -62,48 +30,15 @@ config.
 {"name": "etl-pipeline", "caption": "Data flows from a raw source through transformation and validation to a curated target.", "alt": "A pipeline from source through extract, transform and load stages to a target table."}
 ```
 
-Typical layers:
-
-```text
-raw / bronze      source data as received, append-only
-staging / silver  cleaned, typed, deduplicated
-curated / gold    business aggregates, ready for dashboards
-```
-
-Design rules:
-
-- Separate I/O from logic: `extract` and `load` touch the outside world; `transform` is a
-  pure DataFrame function.
-- Pass a config object, not hardcoded paths.
-- Validate before writing: row counts, null keys, accepted values.
-- Write idempotently so a retry is safe.
+- Separate I/O from logic: `extract` and `load` touch the outside world; `transform` is a pure DataFrame function.
+- Pass a config object instead of hardcoded paths.
+- Validate before writing: row counts, null keys, allowed values.
+- Write idempotently (`overwrite` or `MERGE`) so a retry is safe.
 - Log counts and durations per stage.
-- **On Databricks:** Prefer Spark Declarative Pipelines (SDP) orchestration and Databricks Lakeflow Jobs for scheduling; store files in Unity Catalog Volumes at `/Volumes/<catalog>/<schema>/<volume>/...`, not legacy `/FileStore/tables/`.
 
-## PySpark syntax
+Typical layers are raw/bronze (source data as received), staging/silver (cleaned and deduplicated) and curated/gold (business aggregates). On Databricks, prefer Spark Declarative Pipelines and Unity Catalog Volumes at `/Volumes/...` instead of legacy `/FileStore` paths.
 
-```python
-from dataclasses import dataclass
-
-@dataclass
-class Config:
-    source: str
-    target: str
-
-def extract(spark, config):
-    return spark.read.csv(config.source, header=True, inferSchema=True)
-
-def transform(df):
-    return df.dropna(subset=["order_id"])
-
-def load(df, config):
-    df.write.mode("overwrite").parquet(config.target)
-
-def run(spark, config):
-    load(transform(extract(spark, config)), config)
-```
-
-## Commonly used code
+## Code
 
 ```python
 import os
@@ -151,28 +86,19 @@ result = run(spark, Config(source=source, target=target))
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 36 | Defines the pipeline entry point with injected config. |
-| 37 | Reads the source into a DataFrame. |
-| 38 | Applies all cleaning and business rules. |
-| 39 | Writes the result to the target. |
-| 40 | Returns the clean DataFrame for tests or callers. |
+| 1-4 | Imports file helpers, the dataclass decorator and Spark functions. |
+| 6-8 | Creates temporary paths for the source CSV and target output. |
+| 10-15 | Writes the raw orders CSV. |
+| 17-20 | Defines a config dataclass for the source and target paths. |
+| 22-23 | `extract` reads the CSV with a header and inferred schema. |
+| 25-31 | `transform` drops null ids, fills missing amounts, keeps paid and pending statuses and adds a load timestamp. |
+| 33-34 | `load` overwrites Parquet at the target path. |
+| 36-40 | `run` chains extract, transform and load and returns the clean DataFrame. |
+| 42-43 | Runs the pipeline and shows the result. |
 
-## Sample input
-
-```text
-orders.csv
-order_id,amount,status
-1,100.0,paid
-2,,pending
-,50.0,paid
-3,20.0,cancelled
-```
-
-## Expected output
+Expected output:
 
 ```output
 +--------+------+-------+--------------------+
@@ -185,31 +111,12 @@ order_id,amount,status
 
 ## Common mistakes
 
-- **One giant script**: impossible to test or reuse.
-- **Hardcoded paths**: the same code cannot run in dev and prod.
-- **No validation**: bad data reaches dashboards.
-- **Non-idempotent writes**: a retry duplicates rows.
-- **Mixing I/O and business logic**: tests need real files.
-- **No logging**: failures leave no evidence.
-- **No orchestration**: nothing retries or alerts.
+- Putting all logic in one script, so nothing can be tested or reused.
+- Hardcoding paths instead of reading them from config.
+- Skipping validation, so bad data reaches dashboards.
+- Appending on every run, so a retry duplicates rows.
 
-## Performance tips
-
-- Filter and select as early as possible.
-- Cache a DataFrame only if several stages reuse it.
-- Write partitioned by the columns consumers filter on.
-- Avoid `collect()` in the pipeline; keep everything in DataFrames.
-- Keep transform functions pure so Catalyst can optimize the whole chain.
-
-## Interview questions
-
-1. What belongs in extract, transform and load?
-2. Why separate I/O from business logic?
-3. What makes a pipeline idempotent?
-4. Where do validation checks belong?
-5. What are bronze, silver and gold layers?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -232,8 +139,6 @@ order_id,amount,status
 
 ## Summary
 
-A good ETL pipeline is small functions with one responsibility each: extract, transform,
-load, wrapped by config, validation, logging and an orchestrator. Keep logic pure,
-writes idempotent and stages observable.
+A good ETL pipeline is small functions with one responsibility each, wrapped by config, validation, logging and an orchestrator. Keep logic pure, writes idempotent and stages observable.
 
 See also [End-to-end mini pipeline](../../cookbook.html#k-014) — to run a small pipeline from extract to load.

@@ -1,7 +1,7 @@
 // Command-palette style search over lessons, cookbook examples and glossary.
 import MiniSearch from 'minisearch';
 
-const KIND_LABELS = { lesson: 'Lesson', cookbook: 'Cookbook', glossary: 'Glossary', page: 'Page' };
+const KIND_LABELS = { lesson: 'Lesson', cookbook: 'Cookbook', glossary: 'Glossary', page: 'Page', databricks: 'Databricks' };
 
 function escapeHtml(value) {
   return String(value)

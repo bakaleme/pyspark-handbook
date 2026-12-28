@@ -8,30 +8,11 @@ tags: [pyspark, window-functions, ranking]
 
 ## What is it?
 
-Two window functions that handle ties:
+`rank` and `dense_rank` are window functions that share a rank on ties. `rank` leaves a gap after ties; `dense_rank` increments by one for the next distinct value. `row_number` ignores ties and gives every row a unique number.
 
-| Function | Tie behavior | Example salaries 120, 90, 90, 80 |
-| --- | --- | --- |
-| `row_number` | breaks ties arbitrarily | 1, 2, 3, 4 |
-| `rank` | same rank for ties, then a gap | 1, 2, 2, 4 |
-| `dense_rank` | same rank for ties, no gap | 1, 2, 2, 3 |
+## Example
 
-```python
-F.rank().over(w)
-F.dense_rank().over(w)
-```
-
-## Why do we need it?
-
-Leaderboards and "Nth highest" questions care about ties. If two people share the top salary, are they both first? Does the next person become third (rank) or second (dense_rank)? The answer depends on the business rule. Choosing the wrong one changes who appears in a "top 2" report.
-
-## A simple real-world example
-
-Salaries: 120k, 90k, 90k, 80k.
-
-- "Top 2 salaries" with `rank` returns 120k and both 90k rows (3 rows).
-- "Top 2 salary levels" with `dense_rank` returns 120k and both 90k rows.
-- "Top 2 employees" with `row_number` returns exactly 2 rows, but the 90k choice is arbitrary.
+For salaries 120k, 90k, 90k, 80k, "top 2 salaries" with `rank` returns 120k and both 90k rows. `dense_rank` counts distinct salary levels the same way; `row_number` returns exactly 2 rows but picks one 90k arbitrarily.
 
 ## How it works
 
@@ -41,30 +22,18 @@ Salaries: 120k, 90k, 90k, 80k.
   <figcaption>rank counts positions; dense_rank counts distinct values.</figcaption>
 </figure>
 
+| Function | Tie behavior | Example salaries 120, 90, 90, 80 |
+| --- | --- | --- |
+| `row_number` | breaks ties arbitrarily | 1, 2, 3, 4 |
+| `rank` | same rank for ties, then a gap | 1, 2, 2, 4 |
+| `dense_rank` | same rank for ties, no gap | 1, 2, 2, 3 |
+
 1. Rows are partitioned and ordered.
 2. `rank` compares the current order value with the previous: equal values share a rank, and the next rank jumps by the number of tied rows.
 3. `dense_rank` increments by exactly one after each distinct value.
 4. Both need an `orderBy`.
 
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-w = Window.partitionBy("department").orderBy(F.col("salary").desc())
-
-F.row_number().over(w)
-F.rank().over(w)
-F.dense_rank().over(w)
-
-# Second highest distinct salary per department
-(df
- .withColumn("dr", F.dense_rank().over(w))
- .filter(F.col("dr") == 2))
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -84,8 +53,6 @@ result = employees.select(
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -100,17 +67,7 @@ result.show()
 | 14 | Closes the projection. |
 | 15 | Shows the comparison. |
 
-## Sample input
-
-```text
-id | name | salary
-1  | Ada  | 120000
-2  | Bola | 90000
-3  | Chen | 90000
-4  | Dara | 80000
-```
-
-## Expected output
+Expected output:
 
 ```output
 +----+------+----------+----+----------+
@@ -127,29 +84,12 @@ The order of Bola and Chen, and therefore their row numbers, is not guaranteed.
 
 ## Common mistakes
 
-- **Using `rank` when you need exactly N rows**: ties can return more.
-- **Using `row_number` when ties must share a place**: you get an arbitrary winner.
-- **Using `rank` for "Nth distinct value"**: gaps make `rank == 2` wrong when the top is tied. Use `dense_rank`.
-- **Forgetting `orderBy`**: ranking is meaningless.
+- **Using `rank` when you need exactly N rows.** Ties can return more.
+- **Using `row_number` when ties must share a place.** You get an arbitrary winner.
+- **Using `rank` for the Nth distinct value.** Gaps make `rank == 2` wrong when the top is tied; use `dense_rank`.
 - **Forgetting `partitionBy`** when ranking per group.
-- **Filtering in the same select** instead of after adding the column.
 
-## Performance tips
-
-- All three need a sort inside each partition; filter first.
-- They cost about the same as each other; the window is the expensive part.
-- Reuse one window spec across the three functions.
-- For "top N by group" with huge groups, consider whether approximate answers are acceptable.
-
-## Interview questions
-
-1. Explain the difference between `row_number`, `rank` and `dense_rank` with an example.
-2. How do you find the second highest salary in each department?
-3. Which function would you use for a leaderboard where ties share a place?
-4. Why does `rank` skip numbers?
-5. Which function returns exactly N rows for top N?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

@@ -8,42 +8,18 @@ tags: [project, scd2, dimension, history]
 
 ## What is it?
 
-A Slowly Changing Dimension (SCD) Type 2 pipeline. Instead of overwriting a customer's
-attributes, it keeps every version as a row with a validity period.
+An SCD Type 2 pipeline that keeps every customer version as a row with a validity period. Input snapshots have `customer_id`, `name`, `city` and `updated_at`. On a change, close the current row (`end_date = update time`, `is_current = false`) and insert a new row (`start_date = update time`, `end_date = null`, `is_current = true`). Insert new customers, leave unchanged ones alone, and keep reruns idempotent with a deterministic `version_id`.
 
-**Requirements**
+## Example
 
-- Input: customer snapshots with `customer_id`, `name`, `city`, `updated_at`.
-- Keep one row per customer version in a Parquet dimension table.
-- When an attribute changes: close the current row and insert a new one.
-- A closed row gets `end_date = update time` and `is_current = false`.
-- A new row gets `start_date = update time`, `end_date = null`, `is_current = true`.
-- New customers are inserted; unchanged customers are left alone.
-- Rerunning the same snapshot must not add rows (idempotent).
-- Each version gets a deterministic `version_id`.
-
-## Why do we need it?
-
-Business questions often need history: "What city was Ada in when she placed this order?"
-If the dimension is overwritten (SCD Type 1), that information is gone. Type 2 preserves it,
-so facts can be joined to the dimension version that was valid at the time. It is a standard
-warehouse pattern and a very common interview project.
-
-## A simple real-world example
-
-Ada moves from Paris to Lyon on January 10. Orders before that date should still report
-Paris; orders after it report Lyon. A Type 2 dimension has two Ada rows with non-overlapping
-date ranges, and a fact join uses the order date to pick the right one.
+Ada moves from Paris to Lyon on January 10. Orders before that date still report Paris and later orders report Lyon, because the dimension has two Ada rows with non-overlapping ranges selected by order date.
 
 ## How it works
 
-1. Deduplicate the incoming snapshot, keeping the newest update per customer.
-2. Read the current dimension rows (`is_current = true`).
-3. Compare incoming rows with current rows, null-safely, to find changed customers.
-4. Close the current row for each changed customer.
-5. Insert a new row for each changed customer.
-6. Insert rows for customers that do not exist yet.
-7. Materialize, write, and verify.
+1. Deduplicate incoming snapshots, keeping the newest update per customer.
+2. Compare incoming rows with current rows, null-safely, to find changes.
+3. Close each changed current row and insert new versions for changed and new customers.
+4. Materialize, write and verify.
 
 <figure class="concept-figure">
   <div class="flow-row"><span class="flow-box">C-1 Paris</span><span class="flow-arrow">start Jan 1 →</span><span class="flow-box">C-1 Paris</span><span class="flow-arrow">closed Jan 10 →</span><span class="flow-box">end Jan 10</span></div>
@@ -51,19 +27,7 @@ date ranges, and a fact join uses the order date to pick the right one.
   <figcaption>One current row per key; old versions stay for historical joins.</figcaption>
 </figure>
 
-## PySpark syntax
-
-```python
-df.filter("is_current")
-df.withColumn("end_date", F.when(...).otherwise(F.col("end_date")))
-df.join(other, cond, "inner").select(df["*"])
-a.eqNullSafe(b)                      # null-safe comparison
-df.withColumn("rn", F.row_number().over(w)).filter("rn = 1")
-df.unionByName(other)
-df.cache(); df.count(); df.unpersist()
-```
-
-## Commonly used code
+## Code
 
 ```python
 import os
@@ -164,53 +128,25 @@ with tempfile.TemporaryDirectory() as tmp:
     print("after rerun:", third.count())
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
-| 1–5 | Imports path helpers, windows and functions. |
-| 8–15 | Keeps the newest incoming row per customer. |
-| 9 | Window per customer, newest update first. |
-| 11 | Parses the timestamp string. |
-| 12–14 | Numbers rows, keeps one, drops the helper. |
-| 18–25 | Builds a new version row: deterministic id, attributes, start, end, flag. |
-| 20 | Hashes customer and timestamp into a stable id. |
-| 28 | Main function: path plus incoming snapshot. |
-| 29 | Cleans the incoming rows. |
-| 31–32 | First run: the dimension is just the incoming versions. |
-| 34–35 | Later runs: read the dimension and its current rows. |
-| 37–42 | Joins updates to current rows, keeping only real changes. |
-| 40 | Null-safe comparison: a null city that becomes "Lyon" still counts. |
+| 1-2, 4-5 | Imports path helpers, windows and functions. |
+| 8-15 | `latest_updates` parses timestamps and keeps the newest incoming row per customer. |
+| 18-25 | `version_rows` builds a new version row with a deterministic id, attributes, start date, null end date and current flag. |
+| 28-29 | Main function: path plus incoming snapshot, cleaned first. |
+| 31-35 | First run builds from incoming versions; later runs read the dimension and its current rows. |
+| 37-42 | Joins updates to current rows, keeping only real changes with null-safe comparison. |
 | 44 | Pairs each changed customer with its new timestamp. |
-| 45–56 | Closes changed current rows and keeps history untouched. |
-| 49 | `end_date` is set only on the current row. |
-| 53 | The current flag flips to false for the closed row. |
-| 58 | Finds customers that do not exist in the dimension yet. |
-| 59 | Adds new versions for changed and brand-new customers. |
-| 61–62 | Caches and materializes before overwriting the source path. |
-| 63–65 | Writes, releases the cache and returns a fresh read. |
-| 68–69 | Temporary directory and dimension path. |
-| 71–79 | First snapshot: two customers, one dimension row each. |
-| 81–90 | Second snapshot: one change, one unchanged, one new customer. |
-| 91–93 | Displays the history table. |
-| 95–96 | Reruns the same snapshot: still four rows. |
+| 45-56 | Closes changed current rows by setting `end_date` and flipping `is_current` to false, keeping history untouched. |
+| 58-59 | Finds customers not in the dimension and adds new versions for changed and new customers. |
+| 61-65 | Caches and materializes the result, overwrites the path, releases the cache and returns a fresh read. |
+| 68-69 | Creates a temporary directory and dimension path. |
+| 71-79 | First snapshot with two customers. |
+| 81-90 | Second snapshot with one change, one unchanged and one new customer. |
+| 91-93 | Displays the history table. |
+| 95-96 | Reruns the same snapshot and reports the unchanged count. |
 
-## Sample input
-
-```text
-Snapshot 1 (2024-01-01 09:00)
-customer_id | name  | city  | updated_at
-C-1         | Ada   | Paris | 2024-01-01 09:00:00
-C-2         | Grace | London| 2024-01-01 09:00:00
-
-Snapshot 2 (2024-01-10 09:00)
-customer_id | name  | city  | updated_at
-C-1         | Ada   | Lyon  | 2024-01-10 09:00:00
-C-2         | Grace | London| 2024-01-10 09:00:00
-C-3         | Alan  | Rome  | 2024-01-10 09:00:00
-```
-
-## Expected output
+Expected output:
 
 ```output
 after run 1: 2
@@ -228,61 +164,12 @@ after rerun: 4
 
 ## Common mistakes
 
-- **Closing every historical row instead of the current one.** Filter `is_current` first.
-- **Using `!=` without null safety.** A null attribute never compares as changed.
-- **Forgetting new customers.** They need an insert path, not just an update path.
-- **Unbounded duplicate inserts.** Without deduplication and closed-row logic, reruns grow
-  the table forever.
-- **Using the processing time instead of the source update time.** History becomes wrong.
-- **Reading and overwriting the same path lazily.** Materialize the DataFrame (cache or a
-  staging path) before writing.
-- **Assuming rows are unique per key.** Add a test: `count == countDistinct(customer_id, start_date)`.
-- **Overlapping ranges.** A new start must equal the old end.
+- Closing every historical row instead of only the current one; filter `is_current` first.
+- Using `!=` without null safety, so a null attribute never compares as changed.
+- Forgetting new customers, which need an insert path.
+- Reading and overwriting the same path lazily; materialize the DataFrame before writing.
 
-## Performance tips
-
-- Compare only against current rows, not the full history.
-- Partition the dimension by a stable key if it grows huge; the current filter is selective.
-- Broadcast the incoming snapshot if it is small.
-- Use a deterministic `version_id` so reruns produce the same keys.
-- In production with Delta Lake or Iceberg, use `MERGE` instead of full overwrite.
-- Compact the dimension table periodically; it accumulates small files.
-
-## Interview questions
-
-**1. SCD Type 1 vs Type 2?**
-
-Type 1 overwrites the attribute and loses history. Type 2 adds a new row with validity dates and a current flag. Type 1 is simpler; Type 2 supports "as of" reporting.
-
-**2. How do you detect a change?**
-
-Compare the incoming row with the current row on the tracked attributes. Use null-safe equality (`eqNullSafe` or `<=>` in SQL) so nulls are handled correctly.
-
-**3. What is a surrogate key and why do you need one?**
-
-A warehouse-generated key for each version, independent of the business key. Facts reference it, so they point to the exact version. Here `version_id` is a deterministic hash.
-
-**4. How do you query the dimension as of a date?**
-
-`WHERE start_date <= d AND (end_date > d OR end_date IS NULL)`. This is why non-overlapping ranges matter.
-
-**5. How do you make the pipeline idempotent?**
-
-Only insert versions for real changes, close rows exactly once with deterministic timestamps, and overwrite (or merge on `version_id`). Rerunning the same snapshot changes nothing.
-
-**6. What if a late update arrives for an old period?**
-
-A pure append version model needs to split the affected range: close the covering version at the late timestamp, insert the late version, then reopen the remainder. This is where SCD2 gets hard, and interviewers like the question.
-
-**7. How do you handle deletes?**
-
-A soft delete with `is_deleted` or a tombstone version; the current row is closed with a delete flag. Do not physically remove history.
-
-**8. Why union new and changed customers together?**
-
-Both produce new version rows with the same schema. One `unionByName` keeps the code short and the write single-pass.
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -303,6 +190,7 @@ Both produce new version rows with the same schema. One `unionByName` keeps the 
 }
 ```
 
+Tests for the dimension logic (assuming `apply_scd2` lives in `scd2.py`):
 
 ```python
 import pytest
@@ -345,12 +233,10 @@ def test_scd2_closes_and_inserts(spark, tmp_path):
     assert third.count() == 2
 ```
 
-Run with `pytest -q`. Then add a test for a new customer and one for a null attribute change.
+Run with `pytest -q`. Add a test for a new customer and one for a null attribute change.
 
 ## Summary
 
-SCD Type 2 turns a mutable dimension into an append-only history. The algorithm is always:
-detect changes against the current rows, close them, insert new versions, and keep everything
-else. Idempotency depends on deterministic timestamps and keys, plus careful deduplication.
+SCD Type 2 turns a mutable dimension into an append-only history: detect changes against current rows, close them, insert new versions and keep everything else. Idempotency depends on deterministic timestamps and keys plus careful deduplication.
 
 See also [SCD Type 2: keep row history](../../cookbook.html#k-006) — to keep full row history in a type two dimension.

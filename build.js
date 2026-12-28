@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { curriculum, stages, site } from './content/curriculum.js';
+import { curriculum, stages, databricks, site } from './content/curriculum.js';
 import { createMarkdownRenderer, escapeHtml, parseFrontmatter, slugify } from './lib/markdown.js';
 import { createComponents } from './lib/components.js';
 import { createCodeHighlighter } from './lib/highlight.js';
@@ -27,7 +27,7 @@ const LESSON_PHASES = [
     id: 'understand',
     number: 1,
     title: 'Understand the idea',
-    hint: 'What it is and why it matters',
+    hint: 'What it is and a real example',
     start: 'what-is-it',
   },
   {
@@ -41,8 +41,9 @@ const LESSON_PHASES = [
     id: 'build',
     number: 3,
     title: 'Write the code',
-    hint: 'Syntax, a worked example, its output',
-    start: 'pyspark-syntax',
+    hint: 'A worked example with line-by-line notes',
+    start: 'code',
+    altStarts: ['pyspark-syntax'], // lessons not yet moved to the short format
   },
   {
     id: 'stick',
@@ -198,6 +199,19 @@ function allLessons(modules) {
   return modules.flatMap((module) => module.lessons);
 }
 
+function loadDatabricks() {
+  return databricks.modules.map((entry) => {
+    const file = path.join(CONTENT, 'databricks', entry.file);
+    if (!fs.existsSync(file)) {
+      throw new Error(`Missing Databricks guide file: content/databricks/${entry.file}`);
+    }
+    const raw = read(file);
+    // The page header renders the module title; drop the markdown H1.
+    const body = raw.replace(/^# .*\n+/, '');
+    return { ...entry, body };
+  });
+}
+
 async function loadCookbook() {
   const dir = path.join(CONTENT, 'cookbook');
   const files = fs.existsSync(dir)
@@ -321,10 +335,25 @@ function renderNav(modules, currentUrl, prefix, counts = {}) {
     })
     .join('');
 
+  const guideOpen = currentUrl === 'databricks.html' || currentUrl.startsWith('databricks/');
+  const guideLinks = databricks.modules
+    .map(
+      (entry) =>
+        `<li><a class="nav-guide-link${entry.url === currentUrl ? ' active' : ''}" href="${escapeHtml(prefix + entry.url)}"${entry.url === currentUrl ? ' aria-current="page"' : ''}><span class="nav-guide-num">${pad2(entry.id)}</span><span>${escapeHtml(entry.title)}</span></a></li>`,
+    )
+    .join('');
+  const guideHtml = [
+    `<details class="nav-guide"${guideOpen ? ' open' : ''}>`,
+    `<summary><span>Databricks guide</span><span class="nav-extra-meta">100 Q&amp;A</span><svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>`,
+    `<ul class="nav-guide-list">${guideLinks}</ul>`,
+    `</details>`,
+  ].join('');
+
   return [
     `<div class="nav-head"><span class="eyebrow">Course</span><span class="nav-count"><span data-progress-done>0</span> / ${total}</span></div>`,
     `<div class="nav-progress" aria-hidden="true"><span data-nav-progress></span></div>`,
     `<nav class="course-tree" aria-label="Lessons">${stageHtml}</nav>`,
+    guideHtml,
     `<div class="nav-extra">`,
     `<a href="${escapeHtml(prefix)}path.html"><span>Course map</span><span class="nav-extra-meta">5 stages</span></a>`,
     `<a href="${escapeHtml(prefix)}review.html"><span>Practice &amp; review</span><span class="nav-extra-meta">${quizCount} questions</span></a>`,
@@ -343,13 +372,17 @@ function renderNav(modules, currentUrl, prefix, counts = {}) {
 
 function renderLessonMap(toc) {
   if (!toc.length) return '';
-  const phaseByStart = new Map(LESSON_PHASES.map((phase) => [phase.start, phase]));
+  const phaseByStart = new Map();
+  for (const phase of LESSON_PHASES) {
+    phaseByStart.set(phase.start, phase);
+    for (const alt of phase.altStarts || []) phaseByStart.set(alt, phase);
+  }
   const groups = [];
   let current = null;
   for (const heading of toc) {
     const phase = phaseByStart.get(heading.id);
     if (phase) {
-      current = { phase, items: [] };
+      current = { phase, anchor: heading.id, items: [] };
       groups.push(current);
       continue;
     }
@@ -371,10 +404,10 @@ function renderLessonMap(toc) {
     `<div class="rail-block">`,
     `<p class="rail-title">Lesson map</p>`,
     `<nav class="toc lesson-map" aria-label="Lesson steps">`,
-    ...groups.map(({ phase, items }) =>
+    ...groups.map(({ phase, anchor, items }) =>
       [
         `<div class="map-group" data-map-phase="${phase.id}">`,
-        `<a class="map-phase" href="#${phase.start}"><span class="map-phase-num" aria-hidden="true">${phase.number}</span><span>${escapeHtml(phase.title)}</span></a>`,
+        `<a class="map-phase" href="#${anchor}"><span class="map-phase-num" aria-hidden="true">${phase.number}</span><span>${escapeHtml(phase.title)}</span></a>`,
         items.length
           ? `<ul>${items
               .map(
@@ -477,33 +510,6 @@ function renderLayout({
   );
 }
 
-// Pair the "Commonly used code" block with its line-by-line explanation as a
-// two-column grid (see .code-explain in site.css). Slices by heading position
-// rather than matching tags, so nested markup such as the code figure is
-// carried across verbatim. Lessons missing either heading are left unchanged.
-function wrapCodeAndExplanation(body) {
-  const codeStart = body.indexOf('<h2 id="commonly-used-code">');
-  const explainStart =
-    codeStart === -1 ? -1 : body.indexOf('<h2 id="line-by-line-explanation">', codeStart);
-  if (codeStart === -1 || explainStart === -1) return body;
-
-  const explainHeadingEnd = body.indexOf('</h2>', explainStart);
-  if (explainHeadingEnd === -1) return body;
-
-  const nextStart = body.indexOf('<h2 ', explainHeadingEnd);
-  const rightEnd = nextStart === -1 ? body.length : nextStart;
-
-  const left = body.slice(codeStart, explainStart);
-  const rightHeading = body.slice(explainStart, explainHeadingEnd + '</h2>'.length);
-  const rightContent = body.slice(explainHeadingEnd + '</h2>'.length, rightEnd);
-  const wrapped =
-    '<div class="code-explain">' +
-    `<section class="code-explain-panel">${left}</section>` +
-    `<section class="code-explain-panel">${rightHeading}<div class="code-explain-scroll">${rightContent}</div></section>` +
-    '</div>';
-  return body.slice(0, codeStart) + wrapped + body.slice(rightEnd);
-}
-
 // Insert the numbered phase banners before each phase's first `##` heading.
 // A lesson video (when present) goes at the end of the "See how it works"
 // phase, right before the "Write the code" banner — the learner reads the
@@ -511,9 +517,10 @@ function wrapCodeAndExplanation(body) {
 function injectLessonPhases(html, videoHtml = '') {
   let out = html;
   for (const phase of LESSON_PHASES) {
-    const marker = `<h2 id="${phase.start}">`;
+    const startId = [phase.start, ...(phase.altStarts || [])].find((id) => out.includes(`<h2 id="${id}">`));
+    if (!startId) continue;
+    const marker = `<h2 id="${startId}">`;
     const at = out.indexOf(marker);
-    if (at === -1) continue;
     const banner = [
       `<div class="phase-banner" data-phase="${phase.id}">`,
       `<span class="phase-num" aria-hidden="true">${phase.number}</span>`,
@@ -550,12 +557,10 @@ function renderTeachBack(lesson) {
 function renderLesson(lesson, modules, nav, prefix, engine) {
   const toc = [];
   const body = injectLessonPhases(
-    wrapCodeAndExplanation(
-      engine.renderMarkdown(lesson.body, {
-        toc,
-        pageId: lesson.key,
-      }),
-    ),
+    engine.renderMarkdown(lesson.body, {
+      toc,
+      pageId: lesson.key,
+    }),
     renderVideo(lesson, prefix),
   );
   const flat = allLessons(modules);
@@ -697,6 +702,7 @@ function renderHome(modules, nav, prefix, stats) {
     `<div class="section-head"><div><p class="eyebrow">More</p><h2>Practice and reference</h2></div></div>`,
     `<div class="link-rows">`,
     `<a class="link-row" href="${prefix}review.html"><span><strong>Practice &amp; review</strong><span>${stats.quizCount} practice questions, shuffled.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}databricks.html"><span><strong>Databricks guide</strong><span>100 interview questions with answers.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cookbook.html"><span><strong>Cookbook</strong><span>${stats.cookbookCount} runnable examples.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cheat-sheet.html"><span><strong>Cheat sheet</strong><span>Common functions on one page.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}glossary.html"><span><strong>Glossary</strong><span>Spark terms defined.</span></span><span>→</span></a>`,
@@ -1081,6 +1087,84 @@ function renderToc(toc) {
   ].join('');
 }
 
+function renderDatabricksIndex(nav, prefix) {
+  const rows = databricks.modules
+    .map((entry) =>
+      [
+        `<a class="link-row db-row" href="${escapeHtml(prefix + entry.url)}">`,
+        `<span class="db-row-main"><span class="db-row-num">${pad2(entry.id)}</span>`,
+        `<span class="db-row-text"><strong>${escapeHtml(entry.title)}</strong><span>${escapeHtml(entry.summary)}</span></span></span>`,
+        `<span class="db-row-meta">${escapeHtml(entry.meta)} →</span>`,
+        `</a>`,
+      ].join(''),
+    )
+    .join('\n');
+  const first = databricks.modules[0];
+  const cards = databricks.modules[databricks.modules.length - 1];
+  const content = [
+    `<header class="page-header">`,
+    `<p class="eyebrow">Interview guide</p>`,
+    `<h1>Databricks interview guide</h1>`,
+    `<p class="page-lede">100 questions from the Databricks Data Engineer interview deck, answered in 10 modules, plus flashcards.</p>`,
+    `<div class="hero-actions">`,
+    `<a class="btn btn-primary" href="${escapeHtml(prefix + first.url)}">Start Module 1 <span aria-hidden="true">→</span></a>`,
+    `<a class="btn btn-ghost" href="${escapeHtml(prefix + cards.url)}">Flashcards</a>`,
+    `</div>`,
+    `</header>`,
+    `<div class="link-rows db-list">${rows}</div>`,
+    `<p class="db-source">${escapeHtml(databricks.source)}</p>`,
+  ].join('\n');
+  return renderLayout({
+    pageTitle: `Databricks interview guide · ${site.title}`,
+    metaDescription:
+      'Databricks interview questions with answers: 100 questions in 10 modules, with a coding round, scenarios and flashcards.',
+    bodyClass: 'page-databricks',
+    pageId: 'databricks',
+    prefix,
+    nav,
+    content,
+  });
+}
+
+function renderDatabricksModule(entry, entries, nav, prefix, engine) {
+  const toc = [];
+  const html = engine.renderMarkdown(entry.body, { toc, pageId: `databricks-${entry.slug}` });
+  const index = entries.findIndex((item) => item.slug === entry.slug);
+  const prev = entries[index - 1];
+  const next = entries[index + 1];
+  const content = [
+    `<article class="lesson db-lesson">`,
+    `<header class="lesson-header">`,
+    `<p class="eyebrow lesson-eyebrow"><a href="${escapeHtml(prefix)}databricks.html">Databricks guide</a><span class="eyebrow-sep" aria-hidden="true">/</span>${escapeHtml(entry.meta)}</p>`,
+    `<h1>${escapeHtml(entry.title)}</h1>`,
+    `<p class="lesson-summary">${escapeHtml(entry.summary)}</p>`,
+    `<div class="lesson-meta"><span>${entry.id} of ${entries.length}</span><span>${escapeHtml(entry.meta)}</span></div>`,
+    `</header>`,
+    `<div class="lesson-body">${html}</div>`,
+    `<footer class="lesson-footer">`,
+    `<nav class="prev-next" aria-label="Guide navigation">`,
+    prev
+      ? `<a class="prev" href="${escapeHtml(prefix + prev.url)}"><span>← Previous</span><strong>${escapeHtml(prev.title)}</strong></a>`
+      : `<span></span>`,
+    next
+      ? `<a class="next" href="${escapeHtml(prefix + next.url)}"><span>Next →</span><strong>${escapeHtml(next.title)}</strong></a>`
+      : `<span></span>`,
+    `</nav>`,
+    `</footer>`,
+    `</article>`,
+  ].join('\n');
+  return renderLayout({
+    pageTitle: `${entry.title} · Databricks guide · ${site.title}`,
+    metaDescription: entry.summary,
+    bodyClass: 'page-lesson page-databricks with-rail',
+    pageId: `databricks-${entry.slug}`,
+    prefix,
+    nav,
+    content,
+    rightRail: renderToc(toc),
+  });
+}
+
 function renderNotFound(nav, prefix) {
   const content = [
     `<header class="page-header">`,
@@ -1115,7 +1199,7 @@ function stripMarkdown(source) {
     .trim();
 }
 
-function buildSearchIndex(modules, cookbook, glossary) {
+function buildSearchIndex(modules, cookbook, glossary, dbEntries = []) {
   const entries = [];
   for (const module of modules) {
     for (const lesson of module.lessons) {
@@ -1151,6 +1235,22 @@ function buildSearchIndex(modules, cookbook, glossary) {
       text: [example.purpose, example.code, example.explanation, example.useCase]
         .join(' ')
         .slice(0, 2600),
+    });
+  }
+  entries.push({
+    kind: 'databricks',
+    title: 'Databricks interview guide',
+    context: 'Interview guide',
+    url: 'databricks.html',
+    text: 'Databricks interview guide. 100 questions from the Databricks Data Engineer interview deck, answered in 10 modules: lakehouse, Spark execution, joins, Delta Lake, medallion, streaming, Lakeflow, Unity Catalog, coding round, scenarios and flashcards.',
+  });
+  for (const entry of dbEntries) {
+    entries.push({
+      kind: 'databricks',
+      title: entry.title,
+      context: `Databricks guide · ${entry.meta}`,
+      url: entry.url,
+      text: stripMarkdown(entry.body).slice(0, 5000),
     });
   }
   entries.push({
@@ -1250,6 +1350,7 @@ async function build() {
   }
 
   const modules = loadLessons();
+  const dbEntries = loadDatabricks();
   const cookbook = await loadCookbook();
   const glossary = await loadGlossary();
   const lessons = allLessons(modules);
@@ -1300,7 +1401,7 @@ async function build() {
   // contents can be hashed into ASSET_VERSION and written verbatim below.
   const practiceDataJs = `window.PRACTICE = ${safeJson({ quizzes })};\n`;
   const courseDataJs = `window.COURSE = ${safeJson(courseData)};\n`;
-  const searchIndexJs = `window.SEARCH_INDEX = ${safeJson(buildSearchIndex(modules, cookbook, glossary))};\n`;
+  const searchIndexJs = `window.SEARCH_INDEX = ${safeJson(buildSearchIndex(modules, cookbook, glossary, dbEntries))};\n`;
   const versionHash = createHash('sha256');
   versionHash.update(read(path.join(SRC, 'assets', 'css', 'site.css')));
   versionHash.update(appJsText);
@@ -1331,6 +1432,18 @@ async function build() {
     path.join(DIST, 'review.html'),
     renderReview(modules, renderNav(modules, 'review.html', '', counts), '', { cookbookCount, videoCount, quizCount }),
   );
+  // Databricks interview guide: overview and module pages.
+  write(
+    path.join(DIST, 'databricks.html'),
+    renderDatabricksIndex(renderNav(modules, 'databricks.html', '', counts), ''),
+  );
+  for (const entry of dbEntries) {
+    const prefix = prefixFor(entry.url);
+    write(
+      path.join(DIST, entry.url),
+      renderDatabricksModule(entry, dbEntries, renderNav(modules, entry.url, prefix, counts), prefix, engine),
+    );
+  }
   write(
     path.join(DIST, 'cookbook.html'),
     renderCookbook(cookbook, renderNav(modules, 'cookbook.html', '', counts), '', engine),

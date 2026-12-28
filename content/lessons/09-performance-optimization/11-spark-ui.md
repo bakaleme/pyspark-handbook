@@ -8,33 +8,11 @@ tags: [spark, performance, spark-ui, monitoring, debugging]
 
 ## What is it?
 
-The **Spark UI** is a web interface served by the driver, usually at
-`http://localhost:4040`. It shows jobs, stages, tasks, cached data, executors and SQL
-plans with real metrics.
+The **Spark UI** is a web interface served by the driver, usually at `http://localhost:4040`. It shows jobs, stages, tasks, cached data, executors and SQL plans with real metrics.
 
-```text
-http://<driver-host>:4040
-```
+## Example
 
-If port 4040 is busy, Spark tries 4041, 4042 and so on.
-
-## Why do we need it?
-
-Logs tell you that a job failed. The UI tells you *where* time and memory went:
-
-- Which stage is slow?
-- Which task is the outlier?
-- How much data was shuffled?
-- How much spilled to disk?
-- Was the cache used?
-
-Without metrics you optimize by guessing.
-
-## A simple real-world example
-
-A stage takes 25 minutes. In the Stages tab, 199 tasks finish in about 30 seconds. One
-task takes 24 minutes and reads 40 GB from the shuffle. That is skew. The fix is to
-broadcast the small side or salt the hot key.
+A stage takes 25 minutes. In the Stages tab, 199 tasks finish in about 30 seconds while one task takes 24 minutes and reads 40 GB from the shuffle. That is skew; the fix is to broadcast the small side or salt the hot key.
 
 ## How it works
 
@@ -51,8 +29,6 @@ Application
         └── Task (one per partition)
 ```
 
-Tabs:
-
 | Tab | What to look for |
 | --- | --- |
 | Jobs | Duration, number of stages, failed jobs |
@@ -63,23 +39,11 @@ Tabs:
 | SQL | The executed plan with per-node metrics |
 | Environment | All configuration values |
 
-Spark 4.3 adds a query statistics summary bar to the SQL tab (`SPARK-55876`).
-On Databricks serverless notebooks, use Query Profile instead: the classic
-port 4040 Spark UI is not directly exposed there.
+Spark 4.3 adds a query statistics summary bar to the SQL tab (`SPARK-55876`). For finished applications, enable event logging and use the history server.
 
-## PySpark syntax
+## Code
 
-```python
-spark.sparkContext.uiWebUrl
-
-spark.conf.set("spark.ui.port", "4040")
-spark.conf.set("spark.eventLog.enabled", "true")
-spark.conf.set("spark.eventLog.dir", "hdfs:///spark-events")
-```
-
-For finished applications, a **history server** reads the event logs.
-
-## Commonly used code
+The input is 10,000 synthetic orders.
 
 ```python
 from pyspark.sql import functions as F
@@ -102,27 +66,17 @@ orders.count()
 # - SQL: the aggregation plan with metrics
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
+| 1 | Imports the functions module as `F`. |
 | 3 | Prints the URL of the running UI. |
 | 5 | Sets 8 shuffle partitions so the stage has a readable number of tasks. |
+| 7-10 | Creates 10,000 synthetic orders. |
 | 11 | Runs an aggregation; a new job and stage appear in the UI. |
-| 12 | Marks orders for caching. |
-| 13 | Materializes the cache; the Storage tab now shows it. |
+| 12-13 | Marks orders for caching and materializes it; the Storage tab now shows it. |
+| 15-18 | Lists the UI tabs to inspect for shuffle, spill, cache and SQL metrics. |
 
-## Sample input
-
-```text
-10,000 synthetic orders
-country: 0..3
-amount: 0.0..9999.0
-```
-
-## Expected output
+Expected output:
 
 ```output
 UI: http://localhost:4040
@@ -140,28 +94,9 @@ orders  count()  MEMORY_AND_DISK  fraction cached 100%
 - **Looking only at total job time**: open the stage and task level.
 - **Comparing average task time**: the max task drives the stage.
 - **Ignoring spill**: it means partitions do not fit in memory.
-- **Ignoring GC time**: it can dominate a task.
 - **No event log in production**: the UI is gone when the app ends.
-- **Optimizing a stage that is not the bottleneck**: find the longest stage first.
 
-## Performance tips
-
-- Sort tasks by duration and shuffle read in the Stages tab.
-- Check shuffle write on the map side and shuffle read on the reduce side.
-- Watch for a single task with huge input: skew.
-- Use the SQL tab to see which operator spilled.
-- Enable event logging and a history server for post-mortem analysis.
-- Compare the same job before and after a change, not two different jobs.
-
-## Interview questions
-
-1. What is the difference between a job, a stage and a task?
-2. Which tab shows skew, and what does it look like?
-3. What does shuffle spill indicate?
-4. How do you inspect a finished application?
-5. Where would you look if a stage has 200 tasks but only one is slow?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -184,8 +119,6 @@ orders  count()  MEMORY_AND_DISK  fraction cached 100%
 
 ## Summary
 
-The Spark UI turns a slow job into evidence. Use Jobs to find the stage, Stages and
-Tasks to find skew and spill, Storage to check caching, and SQL to see per-operator
-metrics. Enable event logs so the data survives the application.
+The Spark UI turns a slow job into evidence. Use Jobs to find the stage, Stages and Tasks to find skew and spill, Storage to check caching, and SQL to see per-operator metrics. Enable event logs so the data survives the application.
 
-See also [Explain Plans](explain-plans.html) — for reading a text plan before opening the UI.
+See also [Explain Plans](explain-plans.html).

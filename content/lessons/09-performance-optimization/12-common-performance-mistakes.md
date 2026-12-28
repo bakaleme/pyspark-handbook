@@ -8,27 +8,11 @@ tags: [spark, performance, anti-patterns, best-practices]
 
 ## What is it?
 
-This lesson collects the mistakes that show up again and again in slow Spark jobs. Most
-are not syntax errors. The job finishes, just far slower than it should.
+This lesson collects the mistakes that show up again and again in slow Spark jobs. Most are not syntax errors: the job finishes, just far slower than it should.
 
-## Why do we need it?
+## Example
 
-You cannot fix what you cannot name. Knowing the usual suspects lets you check a job in
-minutes instead of profiling for days. Each mistake below has a clear symptom and a
-simple fix.
-
-## A simple real-world example
-
-A nightly job takes four hours. A review finds:
-
-- `collect()` on a 50 GB DataFrame to filter it in Python.
-- 200 shuffle partitions for 2 GB of data.
-- A small dimension joined without broadcast.
-- The same cleaned DataFrame used four times without caching.
-- Output written as 40,000 tiny files.
-
-None of these is a bug. Together they explain the four hours. The fixed job takes
-20 minutes.
+A nightly job takes four hours. A review finds `collect()` on a 50 GB DataFrame, 200 shuffle partitions for 2 GB of data, a small dimension joined without broadcast, a reused DataFrame never cached, and 40,000 tiny output files. None is a bug, but together they explain the four hours; the fixed job takes 20 minutes.
 
 ## How it works
 
@@ -44,31 +28,11 @@ repeated work              no cache for reused df       persist + unpersist
 slow per-row logic         Python UDF                   built-in functions
 ```
 
-Work through it in order: measure with the Spark UI, find the longest stage, check the
-explain plan, then apply one fix at a time.
+Work through it in order: measure with the Spark UI, find the longest stage, check the explain plan, then apply one fix at a time.
 
-## PySpark syntax
+## Code
 
-```python
-from pyspark.sql import functions as F
-
-# bad: pull everything to the driver
-rows = df.collect()
-filtered = [r for r in rows if r.amount > 100]
-
-# good: filter in Spark
-filtered = df.filter(F.col("amount") > 100)
-
-# bad: a Python loop of withColumn
-result = df
-for name in names:
-    result = result.withColumn(name, F.lit(None))
-
-# good: one select
-result = df.select("*", *[F.lit(None).alias(n) for n in names])
-```
-
-## Commonly used code
+The input is 100,000 synthetic orders and 100 customers.
 
 ```python
 import os
@@ -105,25 +69,20 @@ enriched.unpersist()
 enriched.coalesce(4).write.mode("overwrite").parquet(out_path)
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
-| 20 | Removes rows before any join or shuffle. |
-| 23 | Joins without shuffling the small dimension. |
-| 26 | Keeps the reused result for the next actions. |
-| 32 | Writes 4 files instead of one per partition. |
+| 1-2 | Imports `os` and `tempfile`. |
+| 4 | Imports the functions module as `F`. |
+| 6-8 | Creates a temporary output path and sets 8 shuffle partitions. |
+| 10-14 | Builds 100,000 orders. |
+| 15-17 | Builds 100 customers. |
+| 19-20 | Filters rows before any join or shuffle. |
+| 22-23 | Joins without shuffling the small dimension. |
+| 25-26 | Marks the reused result for caching. |
+| 27-29 | Runs two actions on the cache and then releases it. |
+| 31-32 | Writes 4 files instead of one per partition. |
 
-## Sample input
-
-```text
-orders: 100,000 rows (order_id, customer_id, amount)
-customers: 100 rows (customer_id, name)
-```
-
-## Expected output
+Expected output:
 
 ```output
 +-----------+-----+
@@ -146,36 +105,11 @@ customers: 100 rows (customer_id, name)
 ## Common mistakes
 
 - **`collect()` or `toPandas()` on big data**: the driver is not a data store.
-- **Calling `count()` many times**: each call is a full job. Count once and reuse.
-- **Filtering after a join**: filter each input first.
 - **Joining a small table without broadcast**: wasted shuffle.
 - **Caching everything**: memory pressure and eviction. Cache only reused data.
-- **`repartition(1)` or `coalesce(1)` before writing**: one task for everything.
 - **A Python UDF for something built-in**: it blocks Catalyst and codegen.
-- **Looping `withColumn` hundreds of times**: the plan grows and analysis slows.
-- **Ignoring skew**: adding partitions does not split a hot key.
-- **Leaving 200 shuffle partitions for small data**: hundreds of near-empty tasks.
-- **Writing thousands of small files**: slow reads later.
-- **Not reading `explain()` or the UI**: guessing instead of measuring.
 
-## Performance tips
-
-- Measure first: Spark UI, then explain plan.
-- Fix the longest stage, not the most visible code.
-- Change one thing at a time and compare.
-- Prefer built-ins, broadcast small sides, filter early and size partitions.
-- Keep file sizes healthy and partition on filtered columns.
-- Re-test after data grows; yesterday's good setting may be today's bottleneck.
-
-## Interview questions
-
-1. Why is `collect()` dangerous on a large DataFrame?
-2. What is wrong with calling `withColumn` in a loop?
-3. When does caching hurt instead of help?
-4. Why is a Python UDF slower than a built-in function?
-5. How do you decide the number of shuffle partitions?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -198,8 +132,6 @@ customers: 100 rows (customer_id, name)
 
 ## Summary
 
-Most slow jobs come from a short list: pulling data to the driver, shuffling too much,
-joining without broadcast, caching the wrong things, using Python UDFs and writing tiny
-files. Measure with the UI, fix one cause at a time, and re-check.
+Most slow jobs come from a short list: pulling data to the driver, shuffling too much, joining without broadcast, caching the wrong things, using Python UDFs and writing tiny files. Measure with the UI, fix one cause at a time, and re-check.
 
-See also [Avoid collect on large DataFrames](../../cookbook.html#j-011) — to avoid collecting a large DataFrame to the driver.
+See also [Avoid collect on large DataFrames](../../cookbook.html#j-011).

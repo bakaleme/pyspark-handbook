@@ -8,25 +8,11 @@ tags: [pyspark, window-functions, moving-average]
 
 ## What is it?
 
-A moving average is the average over a sliding window of the last `k` rows:
+A **moving average** is the average over a sliding window of the last `k` rows. In PySpark, use `F.avg(...).over(w)` with a frame such as `rowsBetween(-2, 0)` for the current row and two before it.
 
-```python
-w = Window.orderBy("day").rowsBetween(-2, 0)
-df.withColumn("ma_3", F.avg("revenue").over(w))
-```
+## Example
 
-`rowsBetween(-2, 0)` means "two rows back through the current row": a 3-row window that slides down the ordered data.
-
-## Why do we need it?
-
-Raw daily numbers are noisy. A 3-day or 7-day average shows the trend. It is used for sales dashboards, latency metrics, sensor smoothing and anomaly detection. Like other window functions, it keeps one output row per input row.
-
-## A simple real-world example
-
-Daily revenue 100, 120, 80, 140:
-
-- 3-day trailing average: 100, 110, 100, 113.33
-- each value uses only today and the two days before it.
+Daily revenue 100, 120, 80, 140 has a 3-day trailing average of 100, 110, 100, 113.33. Each value uses today and the two days before it.
 
 ## How it works
 
@@ -38,36 +24,14 @@ Daily revenue 100, 120, 80, 140:
   <figcaption>The window slides one row at a time and always looks backwards.</figcaption>
 </figure>
 
-1. Rows are ordered (and partitioned if you have several series).
-2. The frame defines the window for each row: start = position - 2, end = current.
-3. At the top of the partition, the frame is shorter: the first row averages only itself.
+1. Rows are ordered, and partitioned if you have several series.
+2. The frame sets the window for each row: start = position - 2, end = current.
+3. At the top of the partition the frame is shorter; the first row averages only itself.
 4. `avg` ignores nulls inside the frame, so missing values reduce the denominator.
 
+`rowsBetween(-2, 0)` counts rows, whatever their dates. `rangeBetween(-172800, 0)` on a timestamp counts the previous two days in seconds, which is better when dates are missing or irregular.
 
-Rows vs range:
-
-- `rowsBetween(-2, 0)` = the previous two **rows**, whatever their dates.
-- `rangeBetween(-172800, 0)` on a timestamp = the previous **two days** in seconds. Better when dates are missing or irregular.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import Window
-from pyspark.sql import functions as F
-
-# 3-row trailing average
-w3 = Window.partitionBy("store_id").orderBy("day").rowsBetween(-2, 0)
-df.withColumn("ma_3", F.round(F.avg("revenue").over(w3), 2))
-
-# 7-row trailing average
-w7 = Window.partitionBy("store_id").orderBy("day").rowsBetween(-6, 0)
-df.withColumn("ma_7", F.avg("revenue").over(w7))
-
-# Centered average (one before, one after)
-wc = Window.orderBy("day").rowsBetween(-1, 1)
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import Window
@@ -82,8 +46,6 @@ result = sales.withColumn("ma_3", F.round(F.avg("revenue").over(w), 2))
 result.show()
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the Window class. |
@@ -93,17 +55,7 @@ result.show()
 | 9 | Averages revenue over that frame and rounds it. |
 | 10 | Shows the result. |
 
-## Sample input
-
-```text
-day        | revenue
-2024-01-01 | 100.0
-2024-01-02 | 120.0
-2024-01-03 | 80.0
-2024-01-04 | 140.0
-```
-
-## Expected output
+Expected output:
 
 ```output
 +----------+-------+------+
@@ -118,30 +70,12 @@ day        | revenue
 
 ## Common mistakes
 
-- **Wrong frame direction**: `rowsBetween(0, 2)` looks forward, not backward.
-- **Assuming `rowsBetween` respects dates**: it counts rows. Missing days distort a "3-day" average.
-- **Forgetting `partitionBy`** with multiple series: stores mix together.
-- **No `orderBy`**: the window has no meaningful slide.
-- **Expecting a full window at the start**: the first rows have fewer values.
-- **Nulls**: `avg` ignores them, so a null day silently shrinks the window.
+- **Wrong frame direction.** `rowsBetween(0, 2)` looks forward, not backward.
+- **Assuming `rowsBetween` respects dates.** It counts rows, so missing days distort a "3-day" average.
+- **Forgetting `partitionBy`** with multiple series. Stores mix together.
+- **Expecting a full window at the start.** The first rows have fewer values.
 
-## Performance tips
-
-- A bounded rows frame is efficient; range frames on non-numeric order columns can be more expensive.
-- Filter and select before the window.
-- Reuse one ordered spec for several moving averages where possible.
-- Partition by the series key to avoid one giant partition.
-- For very large data, pre-aggregating to daily values first makes the window much cheaper.
-
-## Interview questions
-
-1. How do you compute a 7-day moving average?
-2. What is the difference between `rowsBetween` and `rangeBetween` here?
-3. What does the window contain for the first row?
-4. How do nulls affect a moving average?
-5. How do you compute a centered moving average?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {

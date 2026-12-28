@@ -18,51 +18,27 @@ chapters:
 
 ## What is it?
 
-A Spark application has two main pieces:
+A Spark application has two main pieces. The **driver** runs your program, builds the plan and schedules work. **Executors** are processes on worker nodes that run tasks and hold cached data.
 
-- The **driver** runs your main program. It creates the SparkSession, builds the plan and
-  schedules work.
-- **Executors** are processes on worker nodes. They run tasks, hold cached data and report
-  results back.
+## Example
 
-```text
-driver: your code + scheduler
-executors: task runners + cached data
-```
-
-## Why do we need it?
-
-Knowing where code runs explains many errors. A Python error in a UDF appears in an
-executor, not the driver. `collect()` pulls results into driver memory. Cached data lives
-on executors. When something is slow or out of memory, this split tells you where to look.
-
-## A simple real-world example
-
-Think of a kitchen:
-
-- the **driver** is the head chef who reads orders and plans the work,
-- **executors** are cooks who prepare dishes in parallel,
-- the **cluster manager** is the restaurant owner who allocates stations.
-
-The chef does not cook every dish, and the cooks do not decide the menu.
+A Python error inside a UDF appears in an executor, not in your notebook. `collect()` pulls results into driver memory. Knowing this split tells you where to look when something is slow or runs out of memory.
 
 ## How it works
-
-1. You run `spark-submit` or start a notebook.
-2. The driver starts and creates the SparkSession.
-3. It asks the cluster manager for executors.
-4. The driver splits a job into stages and tasks.
-5. Executors run tasks and send status and results back.
-6. Actions such as `collect()` bring results to the driver.
 
 ```diagram
 {"name": "spark-architecture", "caption": "The driver plans and schedules; executors run tasks and hold data; the cluster manager allocates resources.", "alt": "Spark driver, cluster manager and executors"}
 ```
 
-In `local` mode, the driver and executor run in the same JVM. That is convenient for
-learning but does not show the true network split.
+1. You start a job with `spark-submit` or a notebook.
+2. The driver creates the SparkSession and asks the cluster manager for executors.
+3. The driver splits a job into stages and tasks.
+4. Executors run tasks and send status and results back.
+5. Actions such as `collect()` bring results to the driver.
 
-## PySpark syntax
+In `local` mode, the driver and executor run in the same JVM. That is convenient for learning but hides the network split.
+
+## Code
 
 ```python
 from pyspark.sql import SparkSession
@@ -72,35 +48,16 @@ print(spark.sparkContext.master)
 df = spark.range(100)
 print(df.count())
 ```
-
-## Commonly used code
-
-```python
-from pyspark.sql import SparkSession
-spark = SparkSession.builder.master("local[2]").appName("driver-executors").getOrCreate()
-print(spark.sparkContext.master)
-df = spark.range(100)
-print(df.count())
-```
-
-## Line-by-line explanation
 
 | Line | What it does |
 | --- | --- |
 | 1 | Imports the session builder. |
-| 2 | Creates a session with two local worker threads. |
-| 3 | Prints the master URL, showing where the app runs. |
-| 4 | Creates a DataFrame with 100 rows. |
-| 5 | Counts the rows; the driver schedules tasks and receives the total. |
+| 3 | Creates a session with two local worker threads. |
+| 4 | Prints the master URL, showing where the app runs. |
+| 5 | Creates a DataFrame with 100 rows. |
+| 6 | Counts the rows; the driver schedules tasks and receives the total. |
 
-## Sample input
-
-```text
-master = local[2]
-rows = 100
-```
-
-## Expected output
+Expected output:
 
 ```output
 local[2]
@@ -109,31 +66,12 @@ local[2]
 
 ## Common mistakes
 
-- **Collecting large data**: the driver has less memory than the cluster.
-- **Importing cluster-only modules on the driver**: every executor needs the dependency
-  too.
-- **Printing inside a transformation**: executor output goes to worker logs, not your
-  notebook.
-- **Assuming local mode behaves like a cluster**: there is no real network boundary.
-- **Caching without executors in mind**: cached partitions live in executor memory.
+- **Collecting large data.** The driver has less memory than the cluster.
+- **Printing inside a transformation.** Executor output goes to worker logs, not your notebook.
+- **Assuming local mode behaves like a cluster.** There is no real network boundary.
+- **Caching without executors in mind.** Cached partitions live in executor memory.
 
-## Performance tips
-
-- Keep driver-side work small: no giant lists or loops over collected rows.
-- Use `df.show()` or `take()` to inspect a few rows instead of `collect()`.
-- Broadcast small lookup tables instead of shipping them with every task.
-- Watch executor memory in the Spark UI when you see spills or OOM errors.
-- Give executors enough cores but avoid oversubscription.
-
-## Interview questions
-
-1. What runs on the driver versus an executor?
-2. Where does `collect()` put the result?
-3. What happens in `local[*]` mode?
-4. Where would you look for an error raised inside a UDF?
-5. Why does executor memory matter for caching?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -156,8 +94,6 @@ local[2]
 
 ## Summary
 
-The driver runs your program and schedules work. Executors run tasks and hold cached data.
-The cluster manager allocates resources. This split explains where errors appear, where
-results go and where memory limits bite.
+The driver runs your program and schedules work. Executors run tasks and hold cached data. This split explains where errors appear, where results go and where memory limits bite.
 
 See also [SparkSession](sparksession.html) — for the session the driver creates and hands work through.

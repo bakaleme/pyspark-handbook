@@ -17,61 +17,24 @@ chapters:
 
 ## What is it?
 
-A **partition** is a chunk of a distributed dataset. Each partition is processed by one
-task, independently of the others.
+A **partition** is a chunk of a distributed dataset. Each partition is processed by one task, independently of the others. Use `df.rdd.getNumPartitions()` to inspect the count.
 
-```python
-df.rdd.getNumPartitions()   # how many chunks?
-```
+## Example
 
-## Why do we need it?
-
-Partitions are the unit of parallelism. One partition means one task, no matter how many
-cores you have. Too few partitions wastes the cluster; too many creates scheduling
-overhead and tiny files. Partition layout also decides how much data moves during a shuffle
-and how well partition pruning can skip files.
-
-## A simple real-world example
-
-A book is split into chapters:
-
-- one reader per chapter can work in parallel,
-- a chapter that is twice as long takes twice as long (skew),
-- if there is only one chapter, only one reader can work.
-
-Data partitions behave the same way.
+A book is split into chapters. One reader per chapter works in parallel, a chapter that is twice as long takes twice as long, and a one-chapter book allows only one reader.
 
 ## How it works
-
-Spark creates partitions from:
-
-- **file sources**: roughly one partition per file block (often 128 MB),
-- **`spark.range` / `parallelize`**: the count you pass or the default parallelism,
-- **shuffles**: `spark.sql.shuffle.partitions` (default 200),
-- **explicit calls**: `repartition(n)`, `coalesce(n)`, `repartition("column")`.
 
 ```diagram
 {"name": "partitions", "caption": "One dataset is split into partitions, and each partition runs as a task in parallel.", "alt": "A dataset split into partitions processed by parallel tasks"}
 ```
 
-Two rules of thumb:
+Spark creates partitions from file blocks (often 128 MB), the count you pass to `spark.range` or `parallelize`, the default parallelism, or `spark.sql.shuffle.partitions` after a shuffle (default 200).
 
 - `repartition(n)` performs a full shuffle and can increase or decrease partitions.
-- `coalesce(n)` merges adjacent partitions without a full shuffle; it cannot increase the
-  count efficiently.
+- `coalesce(n)` merges adjacent partitions without a full shuffle and cannot increase the count efficiently.
 
-## PySpark syntax
-
-```python
-df = spark.read.parquet("data/orders/")
-print(df.rdd.getNumPartitions())
-
-df.repartition(16).write.parquet("out/orders_16")
-df.coalesce(2).write.parquet("out/orders_2")
-spark.conf.set("spark.sql.shuffle.partitions", "8")
-```
-
-## Commonly used code
+## Code
 
 ```python
 df = spark.range(1000, numPartitions=4)
@@ -82,8 +45,6 @@ wide = df.repartition(8)
 print(wide.rdd.getNumPartitions())
 ```
 
-## Line-by-line explanation
-
 | Line | What it does |
 | --- | --- |
 | 1 | Creates 1000 rows explicitly split into 4 partitions. |
@@ -93,13 +54,7 @@ print(wide.rdd.getNumPartitions())
 | 5 | Reshuffles the data into 8 partitions. |
 | 6 | Prints 8. |
 
-## Sample input
-
-```text
-1000 rows, starting with 4 partitions
-```
-
-## Expected output
+Expected output:
 
 ```output
 4
@@ -109,29 +64,12 @@ print(wide.rdd.getNumPartitions())
 
 ## Common mistakes
 
-- **Using `coalesce` to increase partitions**: it usually returns the same count.
-- **Leaving the default 200 shuffle partitions on tiny data**: 200 tiny tasks.
-- **Creating thousands of small files**: one file per partition per write.
-- **Repartitioning without a reason**: it shuffles everything.
-- **Forgetting skew**: one partition can dominate runtime even with many partitions.
+- **Using `coalesce` to increase partitions.** It usually returns the same count.
+- **Leaving the default 200 shuffle partitions on tiny data.** That creates 200 tiny tasks.
+- **Repartitioning without a reason.** It shuffles everything.
+- **Forgetting skew.** One partition can dominate runtime even with many partitions.
 
-## Performance tips
-
-- Aim for partitions around 100–200 MB each.
-- Repartition by a column you filter or join on to improve locality.
-- Use AQE to coalesce shuffle partitions automatically.
-- Coalesce before writing if you want fewer output files.
-- Check `spark_partition_id()` counts to spot skew.
-
-## Interview questions
-
-1. What is a partition in Spark?
-2. How does partition count affect parallelism?
-3. What is the difference between `repartition` and `coalesce`?
-4. Where does `spark.sql.shuffle.partitions` apply?
-5. How do you detect data skew by partition?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -154,9 +92,6 @@ print(wide.rdd.getNumPartitions())
 
 ## Summary
 
-Partitions are the chunks of data that become parallel tasks. File blocks, shuffles and
-explicit calls set their number. Repartition shuffles and can change the count either way;
-coalesce only merges. Good partition sizing and even data distribution are the foundation
-of Spark performance.
+Partitions are the chunks of data that become parallel tasks. Repartition shuffles and can change the count either way; coalesce only merges. Good partition sizing and even data distribution are the foundation of Spark performance.
 
 See also [repartition vs coalesce](../09-performance-optimization/repartition-vs-coalesce.html) — for changing partition counts on purpose.

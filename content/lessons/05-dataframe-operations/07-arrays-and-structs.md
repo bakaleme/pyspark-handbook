@@ -8,33 +8,11 @@ tags: [pyspark, complex-types, arrays, structs]
 
 ## What is it?
 
-Spark supports complex types inside one column:
+Spark supports complex types inside one column: an **array** is an ordered list of values of the same type such as `["Python", "Spark"]`, and a **struct** is a record with named fields such as `{city: "Lagos", country: "NG"}`.
 
-- **Array**: an ordered list of values of the same type, such as `["Python", "Spark"]`.
-- **Struct**: a record with named fields, such as `{city: "Lagos", country: "NG"}`.
-- **Map**: key → value pairs (covered with nested data).
+## Example
 
-```python
-F.size("skills")
-F.array_contains("skills", "Spark")
-F.col("office.city")
-```
-
-## Why do we need it?
-
-JSON files, Parquet exports and APIs often return nested shapes. An employee record may include a list of skills and an office address. Flattening everything immediately loses meaning and costs shuffles. Complex types let you keep the shape and work with it directly.
-
-## A simple real-world example
-
-An HR feed has:
-
-```text
-employee: Ada
-skills:   ["Python", "Spark"]
-office:   {city: "Lagos", country: "NG"}
-```
-
-Questions: how many skills? Does Ada know Spark? What is her first skill? Which city?
+An HR feed has employee Ada with skills `["Python", "Spark"]` and office `{city: "Lagos", country: "NG"}`. You want her skill count, first skill, Spark membership and city.
 
 ## How it works
 
@@ -44,57 +22,13 @@ Questions: how many skills? Does Ada know Spark? What is her first skill? Which 
   <figcaption>Arrays hold many values; structs hold named fields. Both stay in one column.</figcaption>
 </figure>
 
-- An array column holds one array per row.
-- A struct column holds one record per row, with a schema inside the schema.
-- Access fields with dots: `col("office.city")`.
-- Access elements with `element_at` (1-based) or Column indexing (0-based).
+- An array column holds one array per row; a struct column holds one record per row.
+- Access struct fields with dots (`col("office.city")`). Access elements with `element_at` (1-based) or Column indexing (0-based).
 - Higher-order functions such as `transform` apply a lambda to each element without exploding rows.
+- `split` turns a delimited string into an array; then index it or use `array_contains`. Remember `[1]` is the second element, while `element_at(col, 1)` is the first.
+- Per group, `collect_list` keeps duplicates, `collect_set` keeps distinct values, and Spark 4.3 `collect_union` merges arrays with no duplicates; on an array column, `collect_list` returns an array of arrays.
 
-### Turning a delimited string into an array
-
-CSV-like text often packs a list into one string. The everyday workflow is `split`, index, then test:
-
-```python
-F.split("outlet_type", " ")                       # "Supermarket Type1" -> ["Supermarket", "Type1"]
-F.split("outlet_type", " ")[1]                    # 0-based: "Type1"
-F.array_contains(F.split("outlet_type", " "), "Type1")  # true / false
-```
-
-It is usually cleaner to split once into a named column, then read `[1]` and `array_contains("parts", "Type1")` from that column. Remember the two indexing styles differ: `[1]` is the second element, while `element_at(col, 1)` is the first.
-
-### Collecting arrays per group
-
-Three aggregators build one array per group, and they treat duplicates differently:
-
-- `F.collect_list(col)` gathers every value, duplicates included. On an array column such as `tags`, it returns an array of arrays.
-- `F.collect_set(col)` gathers distinct values. On an array column it keeps distinct whole arrays.
-- **`F.collect_union(tags)` (Spark 4.3)** merges the array columns of every row in the group into one array with no duplicate elements. Rows `["Python", "Spark"]` and `["Spark", "SQL"]` merge to `["Python", "Spark", "SQL"]` — no explode, no `array_distinct` by hand.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import functions as F
-
-F.array(F.lit(1), F.lit(2))              # array literal
-F.array_contains("skills", "Spark")
-F.size("skills")
-F.element_at("skills", 1)                # 1-based, negative counts from the end
-F.sort_array("skills")
-F.array_sort("skills")
-F.slice("skills", 1, 2)
-F.array_distinct("skills")
-
-F.struct("name", "salary")               # build a struct
-F.col("office.city")                    # read a field
-F.col("office").getField("city")         # same thing
-
-# Collecting values per group (aggregation, covered with groupBy later)
-df.groupBy("customer_id").agg(F.collect_list("order_id").alias("orders"))
-df.groupBy("department").agg(F.collect_set("city").alias("cities"))
-df.groupBy("g").agg(F.collect_union("tags").alias("all_tags"))  # Spark 4.3: merge arrays, no duplicates
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import functions as F
@@ -138,44 +72,20 @@ tag_rows.groupBy("id").agg(
 ).show(truncate=False)
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports Spark functions. |
 | 3-6 | Creates two employees, each with an array of skills. |
-| 7 | Adds a nested struct column named `office`. |
-| 8 | Names the new column. |
-| 9 | Builds the struct with two named fields. |
-| 10 | Closes the call. |
-| 11 | Starts the final projection. |
-| 12 | Keeps the name. |
-| 13 | Counts array elements. |
-| 14 | Checks whether the array contains `"Spark"`. |
-| 15 | Reads the first element (1-based). |
-| 16 | Reads a field from the struct. |
-| 17 | Closes the projection. |
+| 7-10 | Adds a nested struct column named `office` with city and country fields. |
+| 11-17 | Selects the name, array size, membership check, first skill (1-based), and struct field. |
 | 18 | Shows the result. |
-| 19-22 | Creates two outlet types as plain strings. |
-| 23 | Splits `outlet_type` on a space into the array column `parts`. |
-| 24-28 | Reads the second element with 0-based `[1]` and tests membership with `array_contains`. |
-| 29-32 | Creates two rows whose `tags` column holds one array each. |
-| 33-37 | Groups by `id`: `collect_list` keeps both arrays, `collect_set` keeps distinct arrays, and Spark 4.3 `collect_union` merges elements with no duplicates (the two sets are sorted only so the display order is stable). |
+| 20-23 | Creates two outlet types as plain strings. |
+| 24 | Splits `outlet_type` on a space into the array column `parts`. |
+| 25-29 | Reads the second element with 0-based `[1]` and tests membership with `array_contains`. |
+| 31-34 | Creates two rows whose `tags` column holds one array each. |
+| 35-39 | Groups by `id`: `collect_list` keeps both arrays, `collect_set` keeps distinct arrays, and Spark 4.3 `collect_union` merges elements with no duplicates; sorting keeps display order stable. |
 
-## Sample input
-
-```text
-id | name | skills
-1  | Ada  | ["Python", "Spark"]
-2  | Bola | ["SQL"]
-
-outlets: (1, "Supermarket Type1"), (2, "Grocery Store")
-tag_rows: (1, ["Python", "Spark"]), (1, ["Spark", "SQL"])
-```
-
-## Expected output
+Expected output:
 
 ```output
 +----+-----------+-----------+-----------+-----+
@@ -200,33 +110,12 @@ tag_rows: (1, ["Python", "Spark"]), (1, ["Spark", "SQL"])
 
 ## Common mistakes
 
-- **Using `element_at(..., 0)`**: it is 1-based, so index 0 is invalid. Python-style `col("skills")[0]` is 0-based instead.
+- **Using `element_at(..., 0)`.** It is 1-based, so index 0 is invalid; Python-style `col("skills")[0]` is 0-based instead.
 - **Forgetting that `array_contains` returns null for a null array**, not false.
-- **Trying to access a struct field on an array**: explode or `transform` first.
-- **Building a struct from tuples**: unnamed fields become `_1`, `_2`. Use named fields.
-- **Passing a Python list where a Column is expected**: wrap it with `F.array(...)` or `F.lit([...])`.
-- **Reading CSV as arrays**: CSV has no array type. Split a delimited string or read JSON/Parquet.
-- **Mixing up `[1]` and `element_at(col, 1)`**: `[1]` is the second element (0-based); `element_at(..., 1)` is the first (1-based).
-- **Expecting `collect_list` on an array column to flatten it**: it gathers whole arrays. Use Spark 4.3 `collect_union` to merge and deduplicate the elements across rows in a group.
+- **Trying to access a struct field on an array.** Explode or `transform` first.
+- **Expecting `collect_list` to flatten an array column.** It gathers whole arrays; use Spark 4.3 `collect_union` to merge elements across rows.
 
-## Performance tips
-
-- Spark prunes unused struct fields when reading columnar formats, so selecting `customer.city` can avoid loading the rest.
-- Avoid `explode` when `size`, `array_contains` or a higher-order function answers the question.
-- Higher-order functions stay in the JVM; a Python UDF over array elements does not.
-- Keep arrays reasonably small; huge arrays per row hurt memory and shuffle size.
-
-## Interview questions
-
-1. What is the difference between an array, a struct and a map?
-2. How do you access a struct field?
-3. Why is `element_at` 1-based while `col(...)[i]` is 0-based?
-4. How do you count elements without exploding?
-5. How would you build a struct column?
-6. How do you turn `"Supermarket Type1"` into a flag for `Type1` without a UDF?
-7. What is the difference between `collect_list`, `collect_set` and `collect_union` on an array column?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -249,6 +138,6 @@ tag_rows: (1, ["Python", "Spark"]), (1, ["Spark", "SQL"])
 
 ## Summary
 
-Arrays hold lists, structs hold records, and both live inside ordinary columns. Use `size`, `array_contains`, `element_at` and dotted field access to work with them without changing the row count. Split delimited text into an array when you need `[idx]` indexing, and use `collect_list` / `collect_set` / Spark 4.3 `collect_union` to gather arrays per group.
+Arrays hold lists, structs hold records, and both live inside ordinary columns. Use `size`, `array_contains`, `element_at` and dotted access without changing row counts, and `collect_list`, `collect_set` or Spark 4.3 `collect_union` to gather arrays per group.
 
 See also [struct: group columns into a record](../../cookbook.html#h-006) — to group columns into a single struct value.

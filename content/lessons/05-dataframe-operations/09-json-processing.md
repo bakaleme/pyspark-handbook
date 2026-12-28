@@ -8,37 +8,11 @@ tags: [pyspark, json, nested-data]
 
 ## What is it?
 
-JSON can reach Spark in two ways:
+JSON reaches Spark as files (`spark.read.json(path)`) or as strings inside a column, such as a `payload` field. This lesson covers the second case.
 
-1. As **files**: `spark.read.json(path)` (covered in the Reading Data lesson).
-2. As **strings inside a column**: an API response, a log line, a `payload` field.
+## Example
 
-This lesson is about the second case, using `from_json`, `to_json` and `get_json_object`.
-
-```python
-F.from_json("payload", schema)
-F.get_json_object("payload", "$.name")
-F.to_json(F.struct("name", "age"))
-F.variant_get(F.parse_json("payload"), "$.user.name", "string")  # Spark 4 VARIANT
-```
-
-Spark 4 also adds the **VARIANT** type for flexible semi-structured JSON, and Spark 4.3 adds SQL `JSON_TABLE` to shred nested JSON straight into typed rows.
-
-## Why do we need it?
-
-APIs and event pipelines commonly store a JSON document in one string column. You cannot filter or aggregate its fields until you parse it. Parsing with a schema turns it into a struct with real types: integers stay integers, arrays stay arrays. `get_json_object` is a lighter option when you need one field.
-
-But schemas are rigid. When producers add fields, rename keys or nest new objects, a fixed `from_json` schema breaks or silently nulls the new data. VARIANT stores the whole document without a schema, so you can extract fields as you discover them and promote the stable ones later.
-
-## A simple real-world example
-
-A signup service writes rows like:
-
-```text
-{"name": "Ada", "age": 36}
-```
-
-The analytics team needs a table with `name` and `age` columns, plus the raw name as text for a quick check.
+A signup service writes rows like `{"name": "Ada", "age": 36}`. The analytics team needs `name` and `age` columns, plus the raw name as text for a check.
 
 ## How it works
 
@@ -48,81 +22,12 @@ The analytics team needs a table with `name` and `age` columns, plus the raw nam
   <figcaption>from_json parses with types; to_json serializes back to text.</figcaption>
 </figure>
 
-- `from_json(col, schema)` parses each string. The schema decides the output type (struct, array, map).
-- If a string is malformed, the result is null (by default).
-- If a field is missing or has the wrong type, that field is null.
-- `get_json_object(col, "$.path")` reads one value and returns it as a **string**.
-- `to_json(col)` goes the other way: a struct or array becomes a JSON string.
+- `from_json(col, schema)` parses each string into a typed struct, array or map; malformed strings and missing or mistyped fields become null.
+- `get_json_object(col, "$.path")` reads one value as a **string**; `to_json(col)` serializes a struct or array back to JSON. Paths use `$` for the root: `$.name`, `$.items[0].price`.
+- **VARIANT (Spark 4).** `F.parse_json("payload")` turns a JSON string into a VARIANT without a schema, and `F.variant_get("v", "$.user.name", "string")` reads a typed field. `parse_json` throws on invalid JSON; use `try_parse_json` and `try_variant_get` for dirty data. Spark 4.3 adds `variant_set` (upsert), `variant_insert` (error if present), `variant_delete`, `variant_array_append` and `variant_strip_nulls`.
+- **JSON_TABLE (Spark 4.3).** SQL `LATERAL JSON_TABLE(payload, '$.items[*]' COLUMNS (sku STRING PATH '$.sku', qty INT PATH '$.qty'))` shreds a JSON array into typed rows. `LATERAL` is needed when referencing an outer column; use `STRING`, because bare `VARCHAR` needs a length.
 
-JSON paths use `$` for the root: `$.name`, `$.items[0].price`.
-
-### VARIANT: semi-structured JSON without a rigid schema (Spark 4)
-
-`F.parse_json("payload")` turns a JSON string into a **VARIANT** value: the whole document, with no schema to declare or keep in sync. Read a field out with a typed cast:
-
-```python
-F.variant_get("v", "$.user.name", "string")   # typed extraction; null if the path is missing
-F.variant_get("v", "$.user.age", "int")
-```
-
-`parse_json` throws on invalid JSON. For dirty data use `F.try_parse_json(...)`, which returns null instead, and `F.try_variant_get(...)` in place of `variant_get` when a bad cast should become null rather than an error.
-
-Spark 4.3 adds in-place VARIANT transformation functions. Each takes a VARIANT, a JSONPath and a value, and returns a new VARIANT:
-
-| Function | What it does |
-| --- | --- |
-| `F.variant_set(v, "$.user.name", F.lit("Grace"))` | Set a field, creating it if missing (upsert) |
-| `F.variant_insert(v, "$.city", F.lit("Lagos"))` | Insert a new field (error if it already exists) |
-| `F.variant_delete(v, "$.extra")` | Remove field(s) at the given path(s) |
-| `F.variant_array_append(v, "$.tags", F.lit("b"))` | Append a value to the array at the path |
-| `F.variant_strip_nulls(v)` | Recursively remove null fields and array elements |
-
-`try_variant_set`, `try_variant_insert`, `try_variant_array_append` and `try_variant_get` return null on failure instead of throwing. There are no `try_` versions of `variant_delete` or `variant_strip_nulls` in Spark 4.3.
-
-### JSON_TABLE: JSON arrays become rows in one SQL statement (Spark 4.3)
-
-When a JSON document holds an array you need as rows, SQL `JSON_TABLE` shreds it in a single statement. The row path `$.items[*]` picks each array element as a row, and `COLUMNS` declares typed output columns:
-
-```sql
-SELECT jt.sku, jt.qty
-FROM raw_json d,
-LATERAL JSON_TABLE(d.payload, '$.items[*]' COLUMNS (sku STRING PATH '$.sku', qty INT PATH '$.qty')) AS jt
-```
-
-Use `LATERAL` when the JSON expression references a column of the outer table, and write `STRING` (bare `VARCHAR` needs a length in Spark). Without `LATERAL` Spark cannot resolve the outer column. `NULL ON ERROR` (the default) yields no rows for null or malformed JSON; `ERROR ON ERROR` raises instead.
-
-## PySpark syntax
-
-```python
-from pyspark.sql import functions as F
-
-F.from_json("payload", schema)
-F.from_json("payload", "name string, age int")     # DDL schema string
-F.get_json_object("payload", "$.name")
-F.to_json(F.struct("name", "age"))
-F.to_json("items")
-
-# VARIANT (Spark 4): parse without a schema, extract with a cast
-F.parse_json("payload")                                    # JSON string -> VARIANT
-F.variant_get("v", "$.user.name", "string")                # typed value, null if missing
-F.try_variant_get("v", "$.user.age", "int")                # null on a bad cast, no error
-
-# VARIANT transforms (Spark 4.3): each returns a new VARIANT
-F.variant_set("v", "$.user.name", F.lit("Grace"))          # upsert a field
-F.variant_insert("v", "$.city", F.lit("Lagos"))            # insert a new field
-F.variant_delete("v", "$.extra")                           # remove a field
-F.variant_array_append("v", "$.tags", F.lit("b"))          # append to an array
-F.variant_strip_nulls("v")                                 # drop null fields/elements
-F.try_variant_set("v", "$.user.name", F.lit("Grace"))      # null instead of throwing
-```
-
-A DDL string is a compact schema alternative:
-
-```python
-schema = "name string, age int, tags array<string>"
-```
-
-## Commonly used code
+## Code
 
 ```python
 from pyspark.sql import functions as F
@@ -156,10 +61,6 @@ spark.sql("""
 """).show()
 ```
 
-## Line-by-line explanation
-
-Blank lines are not listed.
-
 | Line | What it does |
 | --- | --- |
 | 1 | Imports Spark functions. |
@@ -176,15 +77,7 @@ Blank lines are not listed.
 | 24 | Registers the raw payloads as a temp view for SQL. |
 | 25-29 | Runs `JSON_TABLE`: one output row (and typed `sku`/`qty` columns) per element of `$.items[*]`. |
 
-## Sample input
-
-```text
-payload
-{"name": "Ada", "age": 36, "items": [{"sku": "A1", "qty": 2}, {"sku": "B2", "qty": 1}]}
-{"name": "Bola", "age": 28, "items": [{"sku": "C3", "qty": 5}]}
-```
-
-## Expected output
+Expected output:
 
 ```output
 +----+---+---------+
@@ -212,40 +105,12 @@ payload
 
 ## Common mistakes
 
-- **Single quotes**: `{'name': 'Ada'}` is not valid JSON. Use double quotes.
-- **Schema mismatch**: if `age` is declared as string, you get `"36"`, and math may fail.
-- **Assuming malformed JSON fails**: by default it becomes null. Use `options={"mode": "FAILFAST"}` when validating.
-- **Expecting typed output from `get_json_object`**: it always returns a string.
-- **Forgetting to escape quotes** in Python. Use single-quoted Python strings around double-quoted JSON.
-- **Confusing `spark.read.json` (files) with `from_json` (column)**.
-- **Case-sensitive paths**: `$.Name` is not `$.name`.
-- **Expecting `parse_json` to tolerate bad JSON**: it throws. Use `try_parse_json` for dirty payloads, and `try_variant_get` when a cast may fail.
-- **Confusing `variant_set` with `variant_insert`**: `set` upserts (creates if missing); `insert` errors if the field already exists.
-- **Forgetting `LATERAL` in `JSON_TABLE`**: when the JSON expression is a column of another table, Spark needs `LATERAL JSON_TABLE(d.payload, ...)` to see it.
-- **Writing bare `VARCHAR` in `JSON_TABLE`**: Spark requires a length for `VARCHAR`; use `STRING`.
+- **Single quotes in JSON.** `{'name': 'Ada'}` is invalid; JSON needs double quotes.
+- **Schema mismatch.** A string `age` gives `"36"` and breaks math.
+- **Expecting typed output from `get_json_object`.** It always returns a string.
+- **Expecting `parse_json` to tolerate bad JSON.** It throws; use `try_parse_json` and `try_variant_get`.
 
-## Performance tips
-
-- Parse once with `from_json`, then reuse the struct fields. Repeated `get_json_object` calls re-parse the string.
-- Prefer `from_json` with an explicit schema over `inferSchema` on files.
-- Avoid a Python UDF with `json.loads`: it breaks the JVM pipeline and is much slower.
-- If you read JSON files, let Spark handle them directly.
-- Select only the parsed fields you need.
-- Use `JSON_TABLE` instead of `from_json` + `explode` + field reads when an array must become rows: one statement, typed columns, one traversal per document.
-- Keep VARIANT at the edges: parse flexibly there, then promote stable fields to a typed struct with `variant_get` casts for the rest of the pipeline.
-
-## Interview questions
-
-1. What is the difference between `spark.read.json` and `from_json`?
-2. What does `from_json` return when the string is invalid?
-3. Why does `get_json_object` return strings only?
-4. How do you parse a JSON array into rows?
-5. How do you go from a struct back to a JSON string?
-6. When would you choose VARIANT over a fixed `from_json` schema?
-7. What does SQL `JSON_TABLE` do with `'$.items[*]'`, and why does it need `LATERAL` for a column?
-8. What is the difference between `variant_set` and `variant_insert`?
-
-## Practice exercises
+## Practice
 
 ```quiz
 {
@@ -268,4 +133,6 @@ payload
 
 ## Summary
 
-`from_json` parses a JSON string into typed nested data, `get_json_object` pulls out one string field, and `to_json` serializes back. Always give `from_json` an explicit schema, and validate the input if silent nulls would hide bad data. When the shape keeps changing, store Spark 4 VARIANT instead (`parse_json` + `variant_get`), edit it in place with Spark 4.3 `variant_set` / `variant_insert` / `variant_delete` / `variant_array_append` / `variant_strip_nulls`, and shred JSON arrays into typed rows with SQL `JSON_TABLE`. Runnable versions: [Parse JSON into VARIANT and read typed values](../../cookbook.html#n-001), [Transform VARIANT documents in place](../../cookbook.html#n-002), and [Flatten nested JSON into typed rows with JSON_TABLE](../../cookbook.html#n-003) in the PySpark Cookbook.
+`from_json` parses a JSON string into typed data, `get_json_object` returns one string field, and `to_json` serializes back. Give `from_json` an explicit schema, use VARIANT when the shape changes, and shred JSON arrays into rows with `JSON_TABLE`.
+
+See also [Parse JSON into VARIANT and read typed values](../../cookbook.html#n-001), [Transform VARIANT documents in place](../../cookbook.html#n-002) and [Flatten nested JSON into typed rows with JSON_TABLE](../../cookbook.html#n-003).

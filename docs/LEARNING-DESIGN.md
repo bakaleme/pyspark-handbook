@@ -78,12 +78,11 @@ Where it shows up: the home page path, the `path.html` course map, the sidebar
 Every lesson page is organised into the same four phases, visible as numbered
 labels so a learner always knows where they are:
 
-1. **Understand the idea** — What is it? / Why do we need it? / real-world example.
+1. **Understand the idea** — What is it? / Example.
 2. **See how it works** — How it works, with a diagram or video inline.
-3. **Write the code** — syntax, a complete worked example with line-by-line
-   explanation, sample input, expected output.
-4. **Make it stick** — common mistakes, performance tips, interview questions,
-   quiz, exercise, summary.
+3. **Write the code** — Code: one complete worked example with a line-by-line
+   table and its expected output.
+4. **Make it stick** — Common mistakes, Practice (quiz + exercise), Summary.
 
 This is the **chunking + scaffolding + worked-example** pattern: concrete first,
 then abstract, then a fully worked example, then independent practice.
