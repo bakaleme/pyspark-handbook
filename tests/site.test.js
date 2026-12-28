@@ -552,6 +552,28 @@ describe('learning path, lesson phases and review hub', () => {
     assert.equal((html.match(/class="review-stage"/g) || []).length, 5);
   });
 
+  test('lesson videos sit inside the "See how it works" phase', () => {
+    const html = readDist('lessons/09-performance-optimization/cache-vs-persist.html');
+    const how = html.indexOf('id="how-it-works"');
+    const video = html.indexOf('class="lesson-video"');
+    const buildPhase = html.indexOf('data-phase="build"');
+    assert.ok(how !== -1 && video > how && buildPhase > video, 'video must sit after How it works and before Write the code');
+    assert.ok(html.indexOf('data-phase="see"') < video);
+    const plain = readDist('lessons/09-performance-optimization/common-performance-mistakes.html');
+    assert.ok(!plain.includes('class="lesson-video"'), 'lesson without a video must not render a player');
+  });
+
+  test('active lesson link exposes aria-current and search indexes the new pages', () => {
+    const html = readDist('lessons/04-pyspark-fundamentals/select-filter-where.html');
+    assert.ok(html.includes('aria-current="page"'), 'active lesson link needs aria-current');
+    const source = readDist('assets/js/search-index.js');
+    const entries = JSON.parse(source.match(/window\.SEARCH_INDEX = (\[[\s\S]*\]);?\s*$/)[1]);
+    for (const url of ['path.html', 'review.html']) {
+      const entry = entries.find((item) => item.url === url && item.kind === 'page');
+      assert.ok(entry, `search index missing ${url}`);
+    }
+  });
+
   test('sidebar groups modules under stage headings', () => {
     const html = readDist('lessons/04-pyspark-fundamentals/select-filter-where.html');
     assert.equal((html.match(/class="nav-stage([ "])/g) || []).length, 5);

@@ -1002,6 +1002,11 @@ html.left-collapsed.right-collapsed body.with-rail .app-shell {
   max-width: 75ch;
 }
 
+/* A lesson video sits at the end of the "See how it works" phase. */
+.lesson-body > .lesson-video {
+  margin: 1.8rem 0 0;
+}
+
 .lesson-body > *:first-child {
   margin-top: 0;
 }

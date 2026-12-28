@@ -282,7 +282,7 @@ function renderNav(modules, currentUrl, prefix, counts = {}) {
           const lessonList = module.lessons
             .map(
               (lesson) =>
-                `<li><a class="nav-lesson${lesson.url === currentUrl ? ' active' : ''}" href="${escapeHtml(prefix + lesson.url)}" data-lesson-link="${escapeHtml(lesson.key)}">` +
+                `<li><a class="nav-lesson${lesson.url === currentUrl ? ' active' : ''}" href="${escapeHtml(prefix + lesson.url)}"${lesson.url === currentUrl ? ' aria-current="page"' : ''} data-lesson-link="${escapeHtml(lesson.key)}">` +
                 `<span class="nav-check" aria-hidden="true"></span><span class="nav-lesson-title">${escapeHtml(lesson.title)}</span></a></li>`,
             )
             .join('');
@@ -322,11 +322,11 @@ function renderNav(modules, currentUrl, prefix, counts = {}) {
     .join('');
 
   return [
-    `<div class="nav-head"><span class="eyebrow">Your course</span><span class="nav-count"><span data-progress-done>0</span> / ${total}</span></div>`,
+    `<div class="nav-head"><span class="eyebrow">Course</span><span class="nav-count"><span data-progress-done>0</span> / ${total}</span></div>`,
     `<div class="nav-progress" aria-hidden="true"><span data-nav-progress></span></div>`,
     `<nav class="course-tree" aria-label="Lessons">${stageHtml}</nav>`,
     `<div class="nav-extra">`,
-    `<a href="${escapeHtml(prefix)}path.html"><span>Learning path</span><span class="nav-extra-meta">5 stages</span></a>`,
+    `<a href="${escapeHtml(prefix)}path.html"><span>Course map</span><span class="nav-extra-meta">5 stages</span></a>`,
     `<a href="${escapeHtml(prefix)}review.html"><span>Practice &amp; review</span><span class="nav-extra-meta">${quizCount} questions</span></a>`,
     `<a href="${escapeHtml(prefix)}cookbook.html"><span>Cookbook</span><span class="nav-extra-meta">${cookbookCount} examples</span></a>`,
     `<a href="${escapeHtml(prefix)}cheat-sheet.html"><span>Cheat sheet</span><span class="nav-extra-meta">1 page</span></a>`,
@@ -505,7 +505,10 @@ function wrapCodeAndExplanation(body) {
 }
 
 // Insert the numbered phase banners before each phase's first `##` heading.
-function injectLessonPhases(html) {
+// A lesson video (when present) goes at the end of the "See how it works"
+// phase, right before the "Write the code" banner — the learner reads the
+// idea first, then watches.
+function injectLessonPhases(html, videoHtml = '') {
   let out = html;
   for (const phase of LESSON_PHASES) {
     const marker = `<h2 id="${phase.start}">`;
@@ -521,6 +524,11 @@ function injectLessonPhases(html) {
       `</div></div>`,
     ].join('');
     out = out.slice(0, at) + banner + out.slice(at);
+  }
+  if (videoHtml) {
+    const marker = '<div class="phase-banner" data-phase="build">';
+    const at = out.indexOf(marker);
+    out = at === -1 ? out + videoHtml : out.slice(0, at) + videoHtml + out.slice(at);
   }
   return out;
 }
@@ -548,6 +556,7 @@ function renderLesson(lesson, modules, nav, prefix, engine) {
         pageId: lesson.key,
       }),
     ),
+    renderVideo(lesson, prefix),
   );
   const flat = allLessons(modules);
   const index = flat.findIndex((item) => item.url === lesson.url);
@@ -568,11 +577,10 @@ function renderLesson(lesson, modules, nav, prefix, engine) {
     `</p>`,
     `<h1>${escapeHtml(lesson.title)}</h1>`,
     lesson.summary
-      ? `<div class="lesson-keyidea"><span class="keyidea-label">The big idea</span><p>${escapeHtml(lesson.summary)}</p></div>`
+      ? `<div class="lesson-keyidea"><span class="keyidea-label">Overview</span><p>${escapeHtml(lesson.summary)}</p></div>`
       : '',
     `<div class="lesson-meta"><span>${lessonMinutes(lesson)} min</span><span>${escapeHtml(lesson.level || 'Core')}</span><span>Lesson ${lesson.order} of ${moduleLessonCount}</span></div>`,
     `</header>`,
-    renderVideo(lesson, prefix),
     `<div class="lesson-body">${body}</div>`,
     `<footer class="lesson-footer">`,
     renderTeachBack(lesson),
@@ -643,7 +651,6 @@ function renderStageStep(stage, modules, prefix, { headingLevel = 'h3' } = {}) {
 function renderHome(modules, nav, prefix, stats) {
   const lessons = allLessons(modules);
   const totalLessons = lessons.length;
-  const totalMinutes = lessons.reduce((sum, lesson) => sum + lessonMinutes(lesson), 0);
   const first = lessons[0];
   const reviewModule = modules.find((module) => module.id === 12);
   const projectsModule = modules.find((module) => module.id === 13);
@@ -651,12 +658,12 @@ function renderHome(modules, nav, prefix, stats) {
   const content = [
     `<section class="hero">`,
     `<div class="hero-copy">`,
-    `<p class="eyebrow">PySpark ${escapeHtml(site.version)} · free · no sign-up</p>`,
-    `<h1>Learn PySpark, one <span class="hero-em">small step</span> at a time.</h1>`,
-    `<p class="hero-lede">Short lessons with runnable code, diagrams and a quiz after each one.</p>`,
+    `<p class="eyebrow">PySpark ${escapeHtml(site.version)}</p>`,
+    `<h1>Learn PySpark</h1>`,
+    `<p class="hero-lede">Lessons, runnable examples and practice questions for PySpark 4.3.</p>`,
     `<div class="hero-actions">`,
     `<a class="btn btn-primary btn-lg" href="${escapeHtml(prefix + (first?.url || '#'))}">Start Stage 1 <span aria-hidden="true">→</span></a>`,
-    `<a class="btn btn-ghost btn-lg" href="${prefix}path.html">See the learning path</a>`,
+    `<a class="btn btn-ghost btn-lg" href="${prefix}path.html">Course map</a>`,
     `</div>`,
     `<dl class="hero-stats">`,
     `<div><dt>Stages</dt><dd>5</dd></div>`,
@@ -665,15 +672,14 @@ function renderHome(modules, nav, prefix, stats) {
     `<div><dt>Videos</dt><dd>${stats.videoCount}</dd></div>`,
     `</dl>`,
     `</div>`,
-    `<aside class="hero-card" aria-label="How every lesson works">`,
-    `<p class="eyebrow">Each lesson</p>`,
+    `<aside class="hero-card" aria-label="Lesson format">`,
+    `<p class="eyebrow">Lesson format</p>`,
     `<ol class="loop-list">`,
     `<li><span class="loop-num" aria-hidden="true">1</span><div><strong>Understand</strong></div></li>`,
     `<li><span class="loop-num" aria-hidden="true">2</span><div><strong>See it</strong></div></li>`,
     `<li><span class="loop-num" aria-hidden="true">3</span><div><strong>Build it</strong></div></li>`,
     `<li><span class="loop-num" aria-hidden="true">4</span><div><strong>Check yourself</strong></div></li>`,
     `</ol>`,
-    `<p class="hero-card-note">${Math.round(totalMinutes / totalLessons)} minutes · one idea.</p>`,
     `</aside>`,
     `</section>`,
     `<section class="home-progress" data-home-progress hidden>`,
@@ -682,20 +688,20 @@ function renderHome(modules, nav, prefix, stats) {
     `</section>`,
     `<section class="home-section home-path">`,
     `<div class="section-head">`,
-    `<div><p class="eyebrow">Learning path</p><h2>Five stages</h2></div>`,
-    `<a class="text-link" href="${prefix}path.html">All 121 lessons →</a>`,
+    `<div><h2>Stages</h2></div>`,
+    `<a class="text-link" href="${prefix}path.html">Course map →</a>`,
     `</div>`,
     `<ol class="stage-path">${stages.map((stage) => renderStageStep(stage, modules, prefix)).join('')}</ol>`,
     `</section>`,
     `<section class="home-section">`,
     `<div class="section-head"><div><p class="eyebrow">More</p><h2>Practice and reference</h2></div></div>`,
     `<div class="link-rows">`,
-    `<a class="link-row" href="${prefix}review.html"><span><strong>Practice &amp; review</strong><span>${stats.quizCount} questions from the whole course, shuffled.</span></span><span>→</span></a>`,
-    `<a class="link-row" href="${prefix}cookbook.html"><span><strong>Cookbook</strong><span>${stats.cookbookCount} small, runnable examples.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}review.html"><span><strong>Practice &amp; review</strong><span>${stats.quizCount} practice questions, shuffled.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}cookbook.html"><span><strong>Cookbook</strong><span>${stats.cookbookCount} runnable examples.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cheat-sheet.html"><span><strong>Cheat sheet</strong><span>Common functions on one page.</span></span><span>→</span></a>`,
-    `<a class="link-row" href="${prefix}glossary.html"><span><strong>Glossary</strong><span>Terms in plain English.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}glossary.html"><span><strong>Glossary</strong><span>Spark terms defined.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}${escapeHtml((reviewModule?.lessons[0]?.url) || '#')}"><span><strong>Interview questions</strong><span>9 lessons of practice questions.</span></span><span>→</span></a>`,
-    `<a class="link-row" href="${prefix}${escapeHtml((projectsModule?.lessons[0]?.url) || '#')}"><span><strong>Projects</strong><span>${projectsModule ? projectsModule.lessons.length : 6} end-to-end builds.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}${escapeHtml((projectsModule?.lessons[0]?.url) || '#')}"><span><strong>Projects</strong><span>${projectsModule ? projectsModule.lessons.length : 6} complete projects.</span></span><span>→</span></a>`,
     `</div>`,
     `</section>`,
   ].join('\n');
@@ -772,9 +778,8 @@ function renderPath(modules, nav, prefix, stats) {
 
   const content = [
     `<header class="page-header path-header">`,
-    `<p class="eyebrow">Course map</p>`,
-    `<h1>Learning path</h1>`,
-    `<p class="page-lede">Five stages, 13 modules, 121 lessons. Start at Stage 1, or jump to what you need.</p>`,
+    `<h1>Course map</h1>`,
+    `<p class="page-lede">Five stages, 13 modules, 121 lessons. Start at Stage 1 or jump to a stage.</p>`,
     `<dl class="path-summary">`,
     `<div><dt>Stages</dt><dd>5</dd></div>`,
     `<div><dt>Modules</dt><dd>${modules.length}</dd></div>`,
@@ -786,8 +791,8 @@ function renderPath(modules, nav, prefix, stats) {
   ].join('\n');
 
   return renderLayout({
-    pageTitle: `Learning path · ${site.title}`,
-    metaDescription: 'The PySpark learning path: five stages, 13 modules, 121 lessons.',
+    pageTitle: `Course map · ${site.title}`,
+    metaDescription: 'Five stages, 13 modules and 121 lessons in the PySpark course.',
     bodyClass: 'page-path',
     pageId: 'path',
     prefix,
@@ -832,7 +837,6 @@ function renderReview(modules, nav, prefix, stats) {
 
   const content = [
     `<header class="page-header review-header">`,
-    `<p class="eyebrow">Practice</p>`,
     `<h1>Practice &amp; review</h1>`,
     `<p class="page-lede">${stats.quizCount} questions from the lessons, shuffled. Answer from memory, then read the explanation.</p>`,
     `</header>`,
@@ -853,7 +857,6 @@ function renderReview(modules, nav, prefix, stats) {
     `<label><input type="radio" name="review-count" value="20"> 20</label>`,
     `</fieldset>`,
     `<button class="btn btn-primary btn-lg" type="button" data-review-start>Start quiz <span aria-hidden="true">→</span></button>`,
-    `<p class="review-launcher-note">Questions are shuffled across lessons.</p>`,
     `</div>`,
     `<div class="review-runner" data-review-runner hidden>`,
     `<header class="review-runner-head">`,
@@ -877,14 +880,14 @@ function renderReview(modules, nav, prefix, stats) {
     `<div class="review-missed" data-review-missed></div>`,
     `</section>`,
     `<section class="home-section">`,
-    `<div class="section-head"><div><h2>Practice by stage</h2></div><p>One stage at a time.</p></div>`,
+    `<div class="section-head"><div><h2>Practice by stage</h2></div></div>`,
     `<div class="review-stage-grid">${stageCards}</div>`,
     `</section>`,
     `<section class="home-section">`,
     `<div class="section-head"><div><h2>More practice</h2></div></div>`,
     `<div class="link-rows">`,
     `<a class="link-row" href="${prefix}cookbook.html"><span><strong>Cookbook</strong><span>${stats.cookbookCount} runnable examples.</span></span><span>→</span></a>`,
-    `<a class="link-row" href="${prefix}${escapeHtml(modules.find((m) => m.id === 13)?.lessons[0]?.url || '#')}"><span><strong>Projects</strong><span>6 end-to-end builds.</span></span><span>→</span></a>`,
+    `<a class="link-row" href="${prefix}${escapeHtml(modules.find((m) => m.id === 13)?.lessons[0]?.url || '#')}"><span><strong>Projects</strong><span>6 complete projects.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}${escapeHtml(modules.find((m) => m.id === 12)?.lessons[0]?.url || '#')}"><span><strong>Interview questions</strong><span>9 lessons.</span></span><span>→</span></a>`,
     `<a class="link-row" href="${prefix}cheat-sheet.html"><span><strong>Cheat sheet</strong><span>One page.</span></span><span>→</span></a>`,
     `</div>`,
@@ -1150,6 +1153,20 @@ function buildSearchIndex(modules, cookbook, glossary) {
         .slice(0, 2600),
     });
   }
+  entries.push({
+    kind: 'page',
+    title: 'Course map',
+    context: 'Course',
+    url: 'path.html',
+    text: 'Course map. Five stages, 13 modules, 121 lessons: Foundations, How Spark works, Everyday PySpark, Real data at scale, Job ready. What each stage covers and what you can do at the end.',
+  });
+  entries.push({
+    kind: 'page',
+    title: 'Practice & review',
+    context: 'Practice',
+    url: 'review.html',
+    text: 'Practice and review. Quiz yourself with shuffled questions from all 121 lessons. Choose a stage or module, answer from memory, read the explanation, retry missed questions.',
+  });
   for (const term of glossary) {
     entries.push({
       kind: 'glossary',

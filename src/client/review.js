@@ -13,6 +13,10 @@ function shuffle(items) {
   return list;
 }
 
+function scrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 function make(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -224,7 +228,7 @@ export function initReview() {
       results.append(list);
     }
     renderMissed();
-    results.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    results.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }
 
   function renderMissed() {
@@ -246,7 +250,7 @@ export function initReview() {
     startMissed.type = 'button';
     startMissed.addEventListener('click', () => {
       startQuiz(null, unique.length, unique);
-      app.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      app.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
     });
     head.append(startMissed);
     missedBox.append(head);
@@ -287,7 +291,7 @@ export function initReview() {
       const scope = button.dataset.reviewPreset;
       scopeSelect.value = scope;
       startQuiz(scope, selectedCount());
-      app.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      app.scrollIntoView({ block: 'start', behavior: scrollBehavior() });
       optionsBox.querySelector('.review-option')?.focus({ preventScroll: true });
     });
   });

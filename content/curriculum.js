@@ -288,17 +288,15 @@ export const stages = [
     outcomes: [
       'Build tested, idempotent pipelines',
       'Answer PySpark and SQL interview questions',
-      'Finish end-to-end projects',
+      'Finish complete projects',
     ],
     modules: [11, 12, 13],
   },
 ];
 
 export const site = {
-  title: 'PySpark: Zero to Job Ready',
+  title: 'PySpark Handbook',
   shortTitle: 'PySpark',
-  description:
-    'A complete, practical PySpark 4.3.0 and modern Databricks Free Edition course: from your first DataFrame to Spark SQL, Unity Catalog tables, production ETL pipelines and data engineering interviews.',
+  description: 'PySpark 4.3 lessons, runnable examples and practice questions.',
   version: '4.3.0',
-  tagline: 'Learn PySpark, one small step at a time.',
 };
