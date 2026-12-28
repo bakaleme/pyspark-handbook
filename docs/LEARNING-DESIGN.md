@@ -95,6 +95,11 @@ then abstract, then a fully worked example, then independent practice.
   course into one quiz runner. Learners choose a scope (whole course or one
   stage/module), answer 5, 10 or 20 questions, get **immediate feedback with an
   explanation**, see their score, and can **retry the questions they missed**.
+  A live stats band shows coverage, correct answers and questions to review;
+  each stage card shows quiz mastery. The runner supports keyboard answers
+  (1–4 / A–D) and Enter to continue.
+- **Coding exercises** (`exercises.html`) gathers the 121 hands-on tasks from the
+  lessons by stage: prompt, starter code, and a solution with an explanation.
 - The runner **interleaves** questions across lessons and modules (mixed practice)
   instead of serving them in lesson order.
 - Missed questions are remembered locally and surfaced as "Review these next".

@@ -16,7 +16,8 @@ A free, static-site course that takes you from zero Spark knowledge to job-ready
 | Glossary | 69 terms, explained in plain English |
 | Cheat sheet | 1 page with the functions and patterns you reach for most |
 | Projects | 6 end-to-end projects, from CSV-to-Parquet ETL to a production-style ETL pipeline |
-| Practice & review | `review.html` — a shuffled, interleaved quiz of all 121 questions with instant feedback, explanations and “review these next” |
+| Practice & review | `review.html` — a shuffled, interleaved quiz of all 121 questions with live mastery stats, keyboard controls, instant feedback and “review these next” |
+| Coding exercises | `exercises.html` — all 121 lesson exercises grouped by stage, with starter code, solutions and explanations |
 | Databricks guide | `databricks.html` — 100 Databricks interview questions with answers, in 10 modules plus flashcards, in `content/databricks/` |
 | Features | Client-side search, progress, bookmarks, quizzes, and dark & light themes — no backend, no login |
 
